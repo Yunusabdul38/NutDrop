@@ -15,9 +15,14 @@ import { giftPresentationSchema } from './gift-validation';
  * analytics that record request URLs. It IS still bearer value: anyone holding
  * the full link can claim the gift. The UI must say so.
  *
- * v1 (open):   base64url(JSON { v: 1, t: <cashu token>, p: <presentation>, a?: amount })
- * v2 (locked): base64url(JSON { v: 2, k: <GiftLock>, p: <presentation>, a?: amount })
- * A v2 link holds no token at all, only ciphertext that opens with the answer.
+ * Current (compact, so QR codes stay easy to scan):
+ *   open:    3.<base64url(JSON { p, a })>.<cashu token as-is>
+ *   locked:  4.<base64url(JSON { p, a, m, h, s, n, f })>.<base64url ciphertext>
+ * The token / ciphertext sits in its own segment instead of being base64'd a
+ * second time inside JSON, and tokens are encoded without DLEQ proofs.
+ *
+ * Legacy (still decoded): base64url(JSON { v: 1, t, p, a }) and { v: 2, k, p, a }.
+ * A locked link holds no token at all, only ciphertext that opens with the answer.
  */
 
 /** Amount the recipient nets (token value minus the claim fee the sender covered). */
@@ -47,18 +52,57 @@ export function displayGiftAmount(tokenAmount: number, hint?: number): number {
 
 const GIFT_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
 
+const b64json = (o: unknown) => base64urlnopad.encode(new TextEncoder().encode(JSON.stringify(o)));
+const unb64json = (s: string): unknown => JSON.parse(new TextDecoder().decode(base64urlnopad.decode(s)));
+const TOKEN_SEGMENT_RE = /^cashu[AB][A-Za-z0-9_\-+/=]+$/;
+
+const compactOpenMeta = z.object({ p: giftPresentationSchema, a: amountHint });
+const compactLockMeta = z.object({
+  p: giftPresentationSchema,
+  a: amountHint,
+  m: lockSchema.shape.m,
+  h: lockSchema.shape.h,
+  s: lockSchema.shape.s,
+  n: lockSchema.shape.n,
+  f: lockSchema.shape.f,
+});
+
 export function encodeGiftPayload({ token, lock, presentation, giftAmount }: GiftLinkPayload): string {
   if (!!token === !!lock) throw new Error('A gift link needs exactly one of token or lock');
-  const body = lock
-    ? { v: 2, k: lock, p: presentation, a: giftAmount }
-    : { v: 1, t: token, p: presentation, a: giftAmount };
-  return base64urlnopad.encode(new TextEncoder().encode(JSON.stringify(body)));
+  if (lock) {
+    const { c, ...params } = lock;
+    return `4.${b64json({ p: presentation, a: giftAmount, ...params })}.${c}`;
+  }
+  return `3.${b64json({ p: presentation, a: giftAmount })}.${token}`;
+}
+
+function decodeCompact(clean: string): GiftLinkPayload | null {
+  const first = clean.indexOf('.');
+  const second = clean.indexOf('.', first + 1);
+  if (first !== 1 || second < 0) return null;
+  const version = clean[0];
+  const meta = unb64json(clean.slice(first + 1, second));
+  const tail = clean.slice(second + 1);
+  if (version === '3') {
+    const m = compactOpenMeta.safeParse(meta);
+    if (!m.success || !TOKEN_SEGMENT_RE.test(tail) || tail.length > 20_000) return null;
+    return { token: tail, presentation: m.data.p, giftAmount: m.data.a };
+  }
+  if (version === '4') {
+    const m = compactLockMeta.safeParse(meta);
+    if (!m.success) return null;
+    const { p, a, ...params } = m.data;
+    const lock = lockSchema.safeParse({ ...params, c: tail });
+    return lock.success ? { lock: lock.data, presentation: p, giftAmount: a } : null;
+  }
+  return null;
 }
 
 export function decodeGiftPayload(fragment: string): GiftLinkPayload | null {
   try {
     const clean = fragment.replace(/^#/, '').trim();
     if (!clean) return null;
+    if (/^[34]\./.test(clean)) return decodeCompact(clean);
     const json = new TextDecoder().decode(base64urlnopad.decode(clean));
     const parsed = payloadSchema.safeParse(JSON.parse(json));
     if (!parsed.success) return null;

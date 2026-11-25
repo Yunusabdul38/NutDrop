@@ -77,7 +77,7 @@ export const giftService = {
 
     let token: string;
     try {
-      token = await sendService.execute(prepared.operationId, 'NutDrop gift');
+      token = await sendService.execute(prepared.operationId); // no memo: the card carries the message
     } catch (err) {
       const error = toNutDropError(err);
       const outcome = await sendService.getOutcome(prepared.operationId).catch(() => null);

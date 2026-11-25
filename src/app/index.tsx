@@ -34,7 +34,9 @@ export default function Index() {
           : '/dev/cashu-check?autorun=1',
     );
   }, [autorun]);
-  if (autorun && autorun !== 'openurl') return null;
+  // Blank only until the one-time dev redirect; afterwards behave like the normal boot gate
+  // (returning null forever left a blank screen when the app was reopened or navigated back).
+  if (autorun && autorun !== 'openurl' && !devRedirected) return null;
 
   if (status === 'no_wallet') return <Redirect href="/welcome" />;
   if (status === 'ready') return <Redirect href="/home" />;

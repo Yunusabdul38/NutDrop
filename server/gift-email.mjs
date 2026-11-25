@@ -54,7 +54,7 @@ export function validate(body, giftBaseUrl) {
   if (!EMAIL_RE.test(to)) return { error: 'That email address doesn’t look right.' };
   const giftUrl = typeof body.giftUrl === 'string' ? body.giftUrl : '';
   const base = giftBaseUrl.replace(/\/+$/, '');
-  if (!giftUrl.startsWith(`${base}/gift/`) || !/\/gift\/[A-Za-z0-9_-]{6,64}#[A-Za-z0-9_-]{20,}$/.test(giftUrl)) {
+  if (!giftUrl.startsWith(`${base}/gift/`) || !/\/gift\/[A-Za-z0-9_-]{6,64}#[A-Za-z0-9_.=-]{20,}$/.test(giftUrl)) {
     return { error: 'That isn’t a NutDrop gift link.' };
   }
   if (giftUrl.length > 40_000) return { error: 'Gift link is too long.' };

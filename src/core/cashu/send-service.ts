@@ -39,7 +39,8 @@ export const sendService = {
     const coco = await getCoco();
     try {
       const { token } = await coco.ops.send.execute(operationId, memo ? { memo } : undefined);
-      return coco.wallet.encodeToken(token);
+      // No DLEQ proofs: the recipient swaps immediately, and they triple the link (and QR) size.
+      return coco.wallet.encodeToken(token, { removeDleq: true });
     } catch (err) {
       throw toNutDropError(err);
     }
@@ -50,7 +51,7 @@ export const sendService = {
     const coco = await getCoco();
     const op = await coco.ops.send.get(operationId);
     if (!op || !('token' in op) || !op.token) return null;
-    return coco.wallet.encodeToken(op.token);
+    return coco.wallet.encodeToken(op.token, { removeDleq: true });
   },
 
   async getOutcome(operationId: string, { refresh = false } = {}): Promise<SendOutcome | null> {

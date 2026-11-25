@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGiftUrl, parseGiftUrl } from '../src/core/gifts/gift-link-service';
+import { buildGiftUrl, decodeGiftPayload, encodeGiftPayload, parseGiftUrl } from '../src/core/gifts/gift-link-service';
 import { answerStrength, lockToken, normalizeAnswer, unlockToken } from '../src/core/gifts/gift-lock';
 
 const TOKEN = 'cashuBo2FteCJodHRwczovL3Rlc3RudXQuY2FzaHUuc3BhY2VhdWNzYXRhdIGiYWlIAZY0bm9uZXhpc3RlbnRwcm9vZg';
@@ -65,5 +65,18 @@ describe('answers', () => {
     const pin = answerStrength('123456', 'giveaway');
     expect(pin.ok && pin.warning).toMatch(/number codes/);
     expect(answerStrength('the blue whale song', 'giveaway')).toEqual({ ok: true });
+  });
+
+  it('compact locks encrypt raw cashuB bytes and round-trip through a v4 link', async () => {
+    const token = 'cashuBo2FteCJodHRwczovL3Rlc3RudXQuY2FzaHUuc3BhY2VhdWNzYXRhdIGiYWlI';
+    const lock = await lockToken(token, 'Blue Whale', { mode: 'giveaway', hint: 'Biggest animal', logN: 10 });
+    expect(lock.f).toBe(1);
+    expect(await unlockToken(lock, ' blue whale ')).toBe(token);
+    expect(await unlockToken(lock, 'orca')).toBeNull();
+    const payload = encodeGiftPayload({ lock, presentation: { theme: 'celebration' }, giftAmount: 21 });
+    expect(payload.startsWith('4.')).toBe(true);
+    const back = decodeGiftPayload(payload);
+    expect(back?.lock).toEqual(lock);
+    expect(await unlockToken(back!.lock!, 'blue whale')).toBe(token);
   });
 });

@@ -13,6 +13,7 @@ import { buildGiftUrl, parseGiftUrl } from '../gifts/gift-link-service';
 import { lockToken } from '../gifts/gift-lock';
 import { giftService } from '../gifts/gift-service';
 import { hasWallet } from '../security/seed';
+import { fundraiserService } from '../fundraisers/fundraiser-service';
 
 /**
  * DEV-ONLY visual tour. Walks every screen with real state and logs
@@ -32,8 +33,8 @@ export async function runUiTour(): Promise<void> {
     const store = useAppStore.getState();
     if (!(await hasWallet())) await store.createNewWallet();
     else await store.boot();
-    if ((await walletService.getBalance()).spendable < 60) {
-      const t = await walletService.createTopUp(100);
+    if ((await walletService.getBalance()).spendable < 400) {
+      const t = await walletService.createTopUp(600);
       await t.completed;
     }
     await useAppStore.getState().refreshBalance();
@@ -43,6 +44,7 @@ export async function runUiTour(): Promise<void> {
 
     // ---- Send flow
     useDraftStore.getState().reset();
+    useDraftStore.getState().set({ amount: 21 });
     router.push('/send/amount');
     await mark('send-amount');
     useDraftStore.getState().set({ amount: 21, theme: 'birthday' });
@@ -94,6 +96,70 @@ export async function runUiTour(): Promise<void> {
     router.navigate('/settings');
     await mark('settings');
 
+    // ---- Giveaway: real locked gift, success screen shows the QR first
+    {
+      const pg = await sendService.prepare(DEFAULT_MINT_URL, 21);
+      const created = await giftService.createGift(
+        pg,
+        { theme: 'celebration', senderName: 'Yunus', message: 'First to crack it wins!' },
+        {
+          delivery: 'giveaway',
+          lock: { answer: 'blue whale', hint: 'The largest animal that ever lived', mode: 'giveaway' },
+        },
+      );
+      useDraftStore.getState().reset();
+      useDraftStore.getState().set({
+        amount: 21,
+        theme: 'celebration',
+        delivery: 'giveaway',
+        lockEnabled: true,
+        lockHint: 'The largest animal that ever lived',
+        result: { giftId: created.gift.id, url: created.url },
+      });
+      router.push('/send/success');
+      await mark('giveaway-success', 2500);
+      router.dismissTo('/home');
+      await wait(800);
+    }
+
+    // ---- Fundraisers: tab, public page, donate, organizer view
+    {
+      let fund = (await fundraiserService.listOwned()).find((f) => f.title === 'Clean water for Kano');
+      if (!fund) {
+        fund = await fundraiserService.create({
+          title: 'Clean water for Kano',
+          story: 'A borehole for a primary school of 400 children. Every sat goes straight to the well.',
+          organizer: 'Yunus',
+          goal: 2100,
+          theme: 'support',
+        });
+        // A few supporters so the page looks alive (real locked donations).
+        const pub = await fundraiserService.get(fund.id);
+        for (const d of [
+          { name: 'Aisha', message: 'For the kids!', amount: 42 },
+          { name: undefined, message: 'Water is life.', amount: 21 },
+          { name: 'Musa', message: undefined, amount: 21 },
+        ]) {
+          const prepared = await fundraiserService.prepareDonation(pub, d.amount);
+          await fundraiserService.donate(pub, prepared, { name: d.name, anonymous: !d.name, message: d.message });
+        }
+      }
+      router.navigate('/fundraisers');
+      await mark('fundraisers-tab');
+      router.push(`/fund/${fund.id}`);
+      await mark('fund-public', 3500);
+      router.push(`/fund/${fund.id}/donate`);
+      await mark('fund-donate', 3000);
+      router.back();
+      await wait(800);
+      router.back();
+      await wait(800);
+      router.push(`/fundraiser/${fund.id}`);
+      await mark('fund-manage', 4000);
+      router.back();
+      await wait(800);
+    }
+
     // ---- Claim flow: a SEPARATE wallet sends us a gift
     const other = await createCocoManager({ dbName: 'selftest-sender.db', seedGetter: await testSeed('sender') });
     try {
@@ -107,7 +173,7 @@ export async function runUiTour(): Promise<void> {
       const { token } = await other.ops.send.execute(p.operationId);
       const linkId = `tour${Date.now().toString(36)}`;
       const incoming = buildGiftUrl(linkId, {
-        token: other.wallet.encodeToken(token),
+        token: other.wallet.encodeToken(token, { removeDleq: true }),
         presentation: {
           theme: 'celebration',
           senderName: 'Aisha',
@@ -143,7 +209,7 @@ export async function runUiTour(): Promise<void> {
       // A code-locked gift from the same separate wallet
       const p2 = await prepareGiftSend(other, DEFAULT_MINT_URL, 21);
       const { token: t2 } = await other.ops.send.execute(p2.operationId);
-      const lock = await lockToken(other.wallet.encodeToken(t2), 'lagos island', {
+      const lock = await lockToken(other.wallet.encodeToken(t2, { removeDleq: true }), 'lagos island', {
         mode: 'private',
         hint: 'Where did we first meet?',
       });

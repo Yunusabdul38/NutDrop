@@ -31,7 +31,9 @@ describe('gift link', () => {
     const [beforeHash] = url.split('#');
     expect(beforeHash).toBe('https://nutdrop.app/gift/abc123XYZ');
     expect(beforeHash).not.toContain('cashu');
-    expect(url).not.toContain(TOKEN); // token is wrapped in the encoded payload, not visible as-is
+    // The token lives only in the fragment, which browsers never send to servers.
+    expect(url.split('#')[1]).toContain(TOKEN);
+    expect(url.indexOf(TOKEN)).toBeGreaterThan(url.indexOf('#'));
   });
 
   it('works with the custom app scheme', () => {
@@ -68,6 +70,24 @@ describe('gift link', () => {
     const msg = buildShareMessage(url, 'Musa');
     expect(msg).toContain(url);
     expect(msg).toContain('Musa');
-    expect(msg).not.toContain(TOKEN);
+    // The only place the token appears is inside the link's fragment.
+    expect(msg.split(url).join('')).not.toContain(TOKEN);
+  });
+
+  it('uses the compact format and still reads legacy links', () => {
+    const payload = encodeGiftPayload({ token: TOKEN, presentation, giftAmount: 21 });
+    expect(payload.startsWith('3.')).toBe(true);
+    expect(decodeGiftPayload(payload)).toEqual({ token: TOKEN, presentation, giftAmount: 21 });
+    const legacy = base64urlnopad.encode(
+      new TextEncoder().encode(JSON.stringify({ v: 1, t: TOKEN, p: presentation, a: 21 })),
+    );
+    expect(decodeGiftPayload(legacy)).toEqual({ token: TOKEN, presentation, giftAmount: 21 });
+  });
+
+  it('rejects tampered compact links', () => {
+    const payload = encodeGiftPayload({ token: TOKEN, presentation });
+    expect(decodeGiftPayload(payload.replace('.cashuB', '.notatoken'))).toBeNull();
+    expect(decodeGiftPayload('3.!!!.' + TOKEN)).toBeNull();
+    expect(decodeGiftPayload('5.' + payload.slice(2))).toBeNull();
   });
 });

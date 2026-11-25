@@ -8,6 +8,9 @@ import type { Manager } from '@cashu/coco-core';
 export async function createCocoManager(_opts: {
   dbName: string;
   seedGetter: () => Promise<Uint8Array>;
+  deferWatchers?: boolean;
 }): Promise<Manager> {
   throw new Error('Wallet is not available in the browser yet. Open the gift in the NutDrop app.');
 }
+
+export async function enableNetworkWatchers(_manager: Manager): Promise<void> {}

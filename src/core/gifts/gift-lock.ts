@@ -34,6 +34,8 @@ export const lockSchema = z.object({
   s: z.string().min(16).max(64),
   n: z.number().int().min(10).max(20),
   c: z.string().min(20).max(30_000),
+  /** Plaintext format. 1: raw bytes of a cashuB token (compact). Absent: JSON {"t": token}. */
+  f: z.literal(1).optional(),
 });
 export type GiftLock = z.infer<typeof lockSchema>;
 
@@ -90,7 +92,10 @@ export async function lockToken(
   const salt = random(16);
   const nonce = random(12);
   const key = await deriveKey(answer, salt, logN);
-  const ct = gcm(key, nonce).encrypt(new TextEncoder().encode(JSON.stringify({ t: token })));
+  // cashuB tokens are base64url of CBOR: encrypt the raw bytes (a quarter smaller than the text).
+  const raw = token.startsWith('cashuB') ? tryDecode(token.slice(6)) : null;
+  const plain = raw ?? new TextEncoder().encode(JSON.stringify({ t: token }));
+  const ct = gcm(key, nonce).encrypt(plain);
   const packed = new Uint8Array(nonce.length + ct.length);
   packed.set(nonce, 0);
   packed.set(ct, nonce.length);
@@ -100,7 +105,17 @@ export async function lockToken(
     s: base64urlnopad.encode(salt),
     n: logN,
     c: base64urlnopad.encode(packed),
+    ...(raw ? { f: 1 as const } : {}),
   };
+}
+
+function tryDecode(b64url: string): Uint8Array | null {
+  try {
+    const bytes = base64urlnopad.decode(b64url.replace(/=+$/, ''));
+    return base64urlnopad.encode(bytes) === b64url.replace(/=+$/, '') ? bytes : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Returns the token, or null when the answer is wrong (or the lock is corrupt). */
@@ -110,6 +125,7 @@ export async function unlockToken(lock: GiftLock, answer: string): Promise<strin
     const packed = base64urlnopad.decode(lock.c);
     const key = await deriveKey(answer, salt, lock.n);
     const plain = gcm(key, packed.slice(0, 12)).decrypt(packed.slice(12));
+    if (lock.f === 1) return `cashuB${base64urlnopad.encode(plain)}`;
     const parsed = z.object({ t: z.string().min(10) }).safeParse(JSON.parse(new TextDecoder().decode(plain)));
     return parsed.success ? parsed.data.t : null;
   } catch {

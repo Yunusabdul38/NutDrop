@@ -181,7 +181,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       const { token } = await other!.ops.send.execute(p.operationId);
       const linkId = `inc${Date.now().toString(36)}`;
       return buildGiftUrl(linkId, {
-        token: other!.wallet.encodeToken(token),
+        token: other!.wallet.encodeToken(token, { removeDleq: true }),
         presentation: { theme: 'thank_you', senderName: 'Aisha', message: 'Thank you!' },
         giftAmount: GIFT,
       });
@@ -317,7 +317,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       }
       const p = await prepareGiftSend(other!, mintUrl, GIFT, fund.pubkey);
       const { token } = await other!.ops.send.execute(p.operationId);
-      const encoded = other!.wallet.encodeToken(token);
+      const encoded = other!.wallet.encodeToken(token, { removeDleq: true });
       try {
         const r = await other!.ops.receive.prepare({ token: encoded });
         await other!.ops.receive.execute(r.id);
