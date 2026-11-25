@@ -8,6 +8,13 @@ export type GiftLinkState = { status: 'loading' } | { status: 'invalid' } | ({ s
  * Native: Expo Router strips the #fragment from route params, so read the raw
  * URL the app was opened with (cold start) or received (warm start).
  */
+let devOverrideUrl: string | null = null;
+
+/** DEV-ONLY: feed a gift URL to the claim screen without an OS deep link (used by the UI tour). */
+export function devSetGiftLinkUrl(url: string | null) {
+  if (__DEV__) devOverrideUrl = url;
+}
+
 export function useGiftLink(giftId: string): GiftLinkState {
   const liveUrl = Linking.useLinkingURL();
   const [state, setState] = useState<GiftLinkState>({ status: 'loading' });
@@ -15,7 +22,7 @@ export function useGiftLink(giftId: string): GiftLinkState {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const url = liveUrl ?? (await Linking.getInitialURL());
+      const url = (__DEV__ ? devOverrideUrl : null) ?? liveUrl ?? (await Linking.getInitialURL());
       if (cancelled) return;
       const parsed = url ? parseGiftUrl(url) : null;
       if (parsed && parsed.giftId === giftId) {

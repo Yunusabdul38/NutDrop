@@ -25,10 +25,22 @@ interface AppState {
 }
 
 let unsubscribers: (() => void)[] = [];
+/** Shared in-flight work so concurrent callers (root layout, claim page, tests) await the same start. */
+let startPromise: Promise<void> | null = null;
+let bootPromise: Promise<void> | null = null;
 
 export const useAppStore = create<AppState>((set, get) => {
+  /** Start once; concurrent callers join the in-flight start. A failed start can be retried. */
+  function start(): Promise<void> {
+    if (get().status === 'ready') return Promise.resolve();
+    startPromise ??= doStart().finally(() => {
+      startPromise = null;
+    });
+    return startPromise;
+  }
+
   /** Start Coco, wire balance + gift-status listeners, reconcile interrupted gifts. */
-  async function start() {
+  async function doStart() {
     set({ status: 'starting', error: undefined });
     try {
       await giftRepository.init();
@@ -53,13 +65,18 @@ export const useAppStore = create<AppState>((set, get) => {
     balance: null,
     gifts: [],
 
-    async boot() {
-      if (get().status === 'starting' || get().status === 'ready') return;
-      if (!(await hasWallet())) {
-        set({ status: 'no_wallet' });
-        return;
-      }
-      await start();
+    boot() {
+      if (get().status === 'ready') return Promise.resolve();
+      bootPromise ??= (async () => {
+        if (!(await hasWallet())) {
+          set({ status: 'no_wallet' });
+          return;
+        }
+        await start();
+      })().finally(() => {
+        bootPromise = null;
+      });
+      return bootPromise;
     },
 
     async createNewWallet() {

@@ -83,7 +83,7 @@ export const giftRepository: GiftRepository = {
          status, created_at, updated_at, claimed_at, token_reference)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at,
-         claimed_at = excluded.claimed_at`,
+         claimed_at = excluded.claimed_at, amount = excluded.amount, token_reference = excluded.token_reference`,
       [
         g.id,
         g.direction,

@@ -64,6 +64,19 @@ export const receiveService = {
     }
   },
 
+  /**
+   * Re-check a receive operation. Coco actively recovers an `executing` op
+   * (the mint may have swapped the proofs before the connection dropped).
+   */
+  async refresh(operationId: string): Promise<{ state: 'finalized' | 'failed' | 'pending'; netAmount: number }> {
+    const coco = await getCoco();
+    const op = await coco.ops.receive.refresh(operationId);
+    const netAmount = 'fee' in op ? toSats(op.amount) - toSats(op.fee) : toSats(op.amount);
+    if (op.state === 'finalized') return { state: 'finalized', netAmount };
+    if (op.state === 'rolled_back') return { state: 'failed', netAmount };
+    return { state: 'pending', netAmount };
+  },
+
   async cancel(operationId: string): Promise<void> {
     const coco = await getCoco();
     try {

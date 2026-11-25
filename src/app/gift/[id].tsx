@@ -36,7 +36,7 @@ type Phase =
  * the link metadata.
  */
 export default function ClaimGift() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, devPhase } = useLocalSearchParams<{ id: string; devPhase?: Phase }>();
   const link = useGiftLink(id);
   const app = useAppStore();
   const [phase, setPhase] = useState<Phase>('closed');
@@ -57,6 +57,13 @@ export default function ClaimGift() {
   }, [link]);
 
   // If this device already claimed this exact link, say so instead of re-claiming.
+  // DEV-ONLY: the UI tour switches phases via a route param (it cannot tap).
+  useEffect(() => {
+    if (!__DEV__ || !devPhase) return;
+    const t = setTimeout(() => setPhase(devPhase), 0);
+    return () => clearTimeout(t);
+  }, [devPhase]);
+
   useEffect(() => {
     if (app.status !== 'ready') return;
     void claimService.getLocalClaim(id).then((g) => setAlreadyMine(g?.status === 'claimed'));
@@ -101,9 +108,14 @@ export default function ClaimGift() {
   const runClaim = async () => {
     setPhase('claiming');
     try {
-      const p = prepared ?? (await claimService.prepareClaim(token));
-      setPrepared(p);
-      const res = await claimService.claimGift(id, p, presentation);
+      // An earlier attempt may have succeeded before the connection dropped.
+      const res =
+        (await claimService.resumePendingClaim(id)) ??
+        (await (async () => {
+          const p = prepared ?? (await claimService.prepareClaim(token));
+          setPrepared(p);
+          return claimService.claimGift(id, p, presentation);
+        })());
       setReceived(res.received);
       clearGiftFragment();
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -191,7 +203,7 @@ export default function ClaimGift() {
           </Animated.Text>
           <Animated.View entering={FadeInDown.delay(150)} style={{ alignItems: 'center' }}>
             <Text style={[styles.kicker, { color: theme.accent }]}>YOU GOT THE GIFT!</Text>
-            <Text style={[styles.amount, { color: theme.ink }]}>+{formatSats(received)} sats</Text>
+            <Text style={[styles.amount, { color: theme.ink }]}>+{formatSats(received || info.amount)} sats</Text>
             {presentation.senderName ? <Text style={[styles.body, { color: theme.ink }]}>From {presentation.senderName}</Text> : null}
             <Text style={[styles.body, { color: theme.ink }]}>Your gift has been added to your wallet.</Text>
           </Animated.View>

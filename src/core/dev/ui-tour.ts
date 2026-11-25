@@ -1,0 +1,142 @@
+import { router } from 'expo-router';
+import { DEFAULT_MINT_URL } from '../../config';
+import { devSetGiftLinkUrl } from '../../hooks/useGiftLink';
+import { useAppStore } from '../../state/app-store';
+import { useDraftStore } from '../../state/draft-store';
+import { createCocoManager } from '../cashu/coco-factory';
+import { prepareGiftSend } from '../cashu/gift-send';
+import { spendable, testSeed, waitForMint } from '../cashu/self-test';
+import { sendService } from '../cashu/send-service';
+import { walletService } from '../cashu/wallet-service';
+import { claimService } from '../gifts/claim-service';
+import { buildGiftUrl, parseGiftUrl } from '../gifts/gift-link-service';
+import { giftService } from '../gifts/gift-service';
+import { hasWallet } from '../security/seed';
+
+/**
+ * DEV-ONLY visual tour. Walks every screen with real state and logs
+ * `[scenario] at <name>` so an external script can screenshot each one.
+ * Uses real Cashu operations on the test mint where a screen needs them.
+ */
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const mark = async (name: string, settleMs = 2500) => {
+  await wait(settleMs);
+  console.log(`[scenario] at ${name}`);
+  await wait(1800); // time for the screenshot
+};
+
+export async function runUiTour(): Promise<void> {
+  try {
+    const store = useAppStore.getState();
+    if (!(await hasWallet())) await store.createNewWallet();
+    else await store.boot();
+    if ((await walletService.getBalance()).spendable < 60) {
+      const t = await walletService.createTopUp(100);
+      await t.completed;
+    }
+    await useAppStore.getState().refreshBalance();
+
+    router.replace('/home');
+    await mark('home');
+
+    // ---- Send flow
+    useDraftStore.getState().reset();
+    router.push('/send/amount');
+    await mark('send-amount');
+    useDraftStore.getState().set({ amount: 21, theme: 'birthday' });
+    router.push('/send/design');
+    await mark('send-design');
+    useDraftStore.getState().set({
+      recipientName: 'Musa',
+      senderName: 'Yunus',
+      message: 'Happy birthday! Hope this brings a smile to your face. 🎂',
+    });
+    router.push('/send/personalize');
+    await mark('send-personalize');
+    router.push('/send/preview');
+    await mark('send-preview');
+    router.push('/send/confirm');
+    await mark('send-confirm', 5000); // prepare() runs on mount
+
+    // Leaving confirm releases the reservation; then create the gift for real.
+    router.back();
+    await wait(1500);
+    const d = useDraftStore.getState();
+    const prepared = await sendService.prepare(DEFAULT_MINT_URL, d.amount);
+    const { gift, url } = await giftService.createGift(prepared, {
+      theme: d.theme,
+      senderName: d.senderName,
+      recipientName: d.recipientName,
+      message: d.message,
+    });
+    useDraftStore.getState().set({ result: { giftId: gift.id, url } });
+    await useAppStore.getState().refreshGifts();
+    router.push('/send/success');
+    await mark('send-success');
+
+    router.dismissTo('/gifts');
+    await mark('gifts');
+    router.push(`/sent/${gift.id}`);
+    await mark('sent-detail');
+    router.back();
+    await wait(800);
+    router.navigate('/settings');
+    await mark('settings');
+
+    // ---- Claim flow: a SEPARATE wallet sends us a gift
+    const other = await createCocoManager({ dbName: 'selftest-sender.db', seedGetter: await testSeed('sender') });
+    try {
+      await other.mint.addMint(DEFAULT_MINT_URL, { trusted: true });
+      if ((await spendable(other)) < 40) {
+        const quote = await other.quotes.mint.create({ mintUrl: DEFAULT_MINT_URL, amount: 100, method: 'bolt11' });
+        const op = await other.ops.mint.prepare({ quote, amount: 100 });
+        await waitForMint(other, op.id);
+      }
+      const p = await prepareGiftSend(other, DEFAULT_MINT_URL, 21);
+      const { token } = await other.ops.send.execute(p.operationId);
+      const linkId = `tour${Date.now().toString(36)}`;
+      const incoming = buildGiftUrl(linkId, {
+        token: other.wallet.encodeToken(token),
+        presentation: { theme: 'celebration', senderName: 'Aisha', recipientName: 'Yunus', message: 'Congratulations! You earned this. 🎉' },
+        giftAmount: 21,
+      });
+      devSetGiftLinkUrl(incoming);
+      router.push(`/gift/${linkId}`);
+      await mark('claim-closed');
+      router.setParams({ devPhase: 'revealed' });
+      await mark('claim-revealed');
+      router.setParams({ devPhase: 'external' });
+      await mark('claim-external');
+      router.setParams({ devPhase: 'trust' });
+      await mark('claim-trust');
+      // Real claim through the same service the Claim button uses, then show success.
+      const link = parseGiftUrl(incoming)!;
+      const prep = await claimService.prepareClaim(link.token);
+      const res = await claimService.claimGift(link.giftId, prep, link.presentation);
+      console.log(`[scenario] claimed +${res.received} sats`);
+      router.setParams({ devPhase: 'success' });
+      await mark('claim-success');
+    } finally {
+      devSetGiftLinkUrl(null);
+      await other.dispose().catch(() => {});
+    }
+
+    router.push('/topup');
+    await mark('topup');
+    router.back();
+    await wait(800);
+    router.push('/backup');
+    await mark('backup');
+    router.back();
+    await wait(800);
+    router.push('/welcome');
+    await mark('welcome');
+    router.replace('/home');
+    await mark('home-after');
+    console.log('[scenario] done');
+  } catch (err) {
+    console.log(`[scenario] failed ${(err as Error).name}: ${(err as Error).message?.slice(0, 200)}`);
+    console.log('[scenario] done');
+  }
+}

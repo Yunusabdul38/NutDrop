@@ -26,7 +26,7 @@ export interface StepResult {
 const GIFT_AMOUNT = 21;
 const FUND_AMOUNT = 100;
 
-async function testSeed(name: string): Promise<() => Promise<Uint8Array>> {
+export async function testSeed(name: string): Promise<() => Promise<Uint8Array>> {
   const key = `nutdrop.selftest.${name}.seed`;
   let hex = await secureStorage.get(key);
   if (!hex) {
@@ -39,10 +39,10 @@ async function testSeed(name: string): Promise<() => Promise<Uint8Array>> {
   return async () => seed;
 }
 
-const spendable = async (m: Manager) =>
+export const spendable = async (m: Manager) =>
   (await m.wallet.balances.total({ units: ['sat'], trustedOnly: true })).spendable.toNumber();
 
-function waitForMint(m: Manager, opId: string, timeoutMs = 60_000): Promise<void> {
+export function waitForMint(m: Manager, opId: string, timeoutMs = 60_000): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       offOk();

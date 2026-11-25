@@ -16,6 +16,9 @@ export function useGiftLink(giftId: string): GiftLinkState {
   }, [giftId]);
 }
 
+/** Native-only dev hook; no-op on web. */
+export function devSetGiftLinkUrl(_url: string | null) {}
+
 /** After a successful claim, drop the spent token from the address bar. */
 export function clearGiftFragment() {
   try {
