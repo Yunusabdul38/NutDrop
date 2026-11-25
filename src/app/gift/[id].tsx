@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleAlert,
   Copy,
+  HandHeart,
   Heart,
   KeyRound,
   LockKeyhole,
@@ -45,6 +46,7 @@ import { unlockToken, type GiftLock } from '../../core/gifts/gift-lock';
 import { secureStorage } from '../../core/security/secure-storage';
 import { clearGiftFragment, useGiftLink } from '../../hooks/useGiftLink';
 import { useAppStore } from '../../state/app-store';
+import { useDraftStore } from '../../state/draft-store';
 import { colors, fonts, giftThemes, radius, space, type } from '../../theme';
 import { formatSats } from '../../utils/amount';
 
@@ -202,6 +204,19 @@ export default function ClaimGift() {
     }
   };
 
+  /** Start a new gift with what was just received: kindness, forwarded. */
+  const passItOn = () => {
+    const draft = useDraftStore.getState();
+    draft.reset();
+    draft.set({
+      amount: received || shownAmount,
+      theme: 'support',
+      message: 'Someone was kind to me, so I’m passing it on.',
+    });
+    router.replace('/home');
+    router.push('/send/amount');
+  };
+
   const sendThanks = async () => {
     const text = `Thank you${presentation.senderName ? `, ${presentation.senderName}` : ''}! I just opened your NutDrop gift. It made my day.`;
     try {
@@ -278,6 +293,9 @@ export default function ClaimGift() {
           footer={
             <>
               <PrimaryButton label="Say thank you" icon={Heart} onPress={sendThanks} />
+              {Platform.OS !== 'web' ? (
+                <PrimaryButton label="Pass it on" icon={HandHeart} variant="secondary" onPress={passItOn} />
+              ) : null}
               <PrimaryButton label="Go to my wallet" variant="ghost" onPress={() => router.replace('/home')} />
             </>
           }
