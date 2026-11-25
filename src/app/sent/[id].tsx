@@ -1,0 +1,142 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { GiftCard } from '../../components/GiftCard';
+import { GiftStatusBadge } from '../../components/GiftStatusBadge';
+import { Notice } from '../../components/Notice';
+import { PrimaryButton } from '../../components/PrimaryButton';
+import { Screen } from '../../components/Screen';
+import { ShareActions } from '../../components/ShareActions';
+import { NutDropError } from '../../core/cashu/errors';
+import { giftService } from '../../core/gifts/gift-service';
+import { useAppStore } from '../../state/app-store';
+import { colors, font, space } from '../../theme';
+import type { Gift } from '../../types/gift';
+
+const OUTSTANDING = ['ready', 'shared', 'unknown'];
+
+function confirmAsync(title: string, message: string, action: string): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(globalThis.confirm?.(`${title}\n\n${message}`) ?? false);
+  return new Promise((resolve) =>
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: action, style: 'destructive', onPress: () => resolve(true) },
+    ]),
+  );
+}
+
+/** Gift record plus its share URL (only while the gift is still claimable). */
+async function loadGiftView(id: string): Promise<{ gift: Gift | null; url: string | null }> {
+  const gift = await giftService.getGift(id);
+  const url = gift && OUTSTANDING.includes(gift.status) ? await giftService.getShareUrl(gift).catch(() => null) : null;
+  return { gift, url };
+}
+
+export default function SentGift() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { refreshGifts, refreshBalance } = useAppStore();
+  const [gift, setGift] = useState<Gift | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const view = await loadGiftView(id);
+    setGift(view.gift);
+    setUrl(view.url);
+  }, [id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadGiftView(id).then((view) => {
+      if (cancelled) return;
+      setGift(view.gift);
+      setUrl(view.url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (!gift) return <Screen>{null}</Screen>;
+
+  const check = async () => {
+    setChecking(true);
+    setError(null);
+    await giftService.checkGiftStatus(gift);
+    await load();
+    void refreshGifts();
+    setChecking(false);
+  };
+
+  const reclaim = async () => {
+    const ok = await confirmAsync(
+      'Take this gift back?',
+      'If it hasn’t been claimed yet, the sats return to your wallet and the link stops working.',
+      'Take back',
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await giftService.reclaimGift(gift);
+    } catch (err) {
+      setError(
+        err instanceof NutDropError && err.kind === 'already_spent'
+          ? 'Too late — this gift has already been claimed. 🎉'
+          : 'We couldn’t take the gift back right now. It is still claimable.',
+      );
+      await giftService.checkGiftStatus(gift);
+    }
+    await load();
+    void refreshGifts();
+    void refreshBalance();
+    setBusy(false);
+  };
+
+  return (
+    <Screen>
+      <GiftCard {...gift} compact />
+      <View style={styles.statusRow}>
+        <GiftStatusBadge gift={gift} />
+        <Text style={styles.date}>Created {new Date(gift.createdAt).toLocaleString()}</Text>
+      </View>
+      {gift.status === 'unknown' ? (
+        <Notice tone="info">We can’t confirm this gift’s status right now. Try checking again when you’re online.</Notice>
+      ) : null}
+      {gift.status === 'failed' ? (
+        <Notice tone="danger">This gift was not created. No sats left your wallet.</Notice>
+      ) : null}
+      {error ? <Notice tone="warning">{error}</Notice> : null}
+
+      <View style={styles.actions}>
+        {url ? (
+          <ShareActions
+            url={url}
+            recipientName={gift.recipientName}
+            onShared={async () => {
+              await giftService.markShared(gift);
+              await load();
+            }}
+          />
+        ) : null}
+        {OUTSTANDING.includes(gift.status) ? (
+          <>
+            <PrimaryButton label="Check if it was opened" variant="secondary" onPress={check} loading={checking} />
+            <PrimaryButton label="Take gift back" variant="ghost" onPress={reclaim} loading={busy} />
+          </>
+        ) : null}
+      </View>
+
+      <Text style={styles.tech}>Mint: {gift.mintUrl}</Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.md },
+  date: { ...font.small, color: colors.inkMuted },
+  actions: { gap: space.sm, marginTop: space.md },
+  tech: { ...font.small, color: colors.inkMuted, textAlign: 'center', marginTop: space.xl },
+});

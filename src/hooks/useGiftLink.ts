@@ -1,0 +1,35 @@
+import * as Linking from 'expo-linking';
+import { useEffect, useState } from 'react';
+import { parseGiftUrl, type GiftLinkPayload } from '../core/gifts/gift-link-service';
+
+export type GiftLinkState = { status: 'loading' } | { status: 'invalid' } | ({ status: 'ok' } & GiftLinkPayload);
+
+/**
+ * Native: Expo Router strips the #fragment from route params, so read the raw
+ * URL the app was opened with (cold start) or received (warm start).
+ */
+export function useGiftLink(giftId: string): GiftLinkState {
+  const liveUrl = Linking.useLinkingURL();
+  const [state, setState] = useState<GiftLinkState>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const url = liveUrl ?? (await Linking.getInitialURL());
+      if (cancelled) return;
+      const parsed = url ? parseGiftUrl(url) : null;
+      if (parsed && parsed.giftId === giftId) {
+        setState({ status: 'ok', token: parsed.token, presentation: parsed.presentation, giftAmount: parsed.giftAmount });
+      }
+      else setState({ status: 'invalid' });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [liveUrl, giftId]);
+
+  return state;
+}
+
+/** No-op on native (the URL isn't visible). */
+export function clearGiftFragment() {}

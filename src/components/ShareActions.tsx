@@ -1,0 +1,78 @@
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
+import { Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { buildShareMessage } from '../core/gifts/gift-link-service';
+import { colors, font, space } from '../theme';
+import { GiftQRCode } from './GiftQRCode';
+import { PrimaryButton } from './PrimaryButton';
+
+interface Props {
+  url: string;
+  recipientName?: string;
+  /** Called after any share action so the gift can move to `shared`. */
+  onShared?: () => void;
+}
+
+/** Share sheet, QR and copy. Always shares the gift URL, never a bare token. */
+export function ShareActions({ url, recipientName, onShared }: Props) {
+  const [showQr, setShowQr] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const share = async () => {
+    const message = buildShareMessage(url, recipientName);
+    try {
+      if (Platform.OS === 'web') {
+        const nav = globalThis.navigator as Navigator | undefined;
+        if (nav?.share) await nav.share({ title: 'You have a gift!', text: message });
+        else await copy();
+      } else {
+        const res = await Share.share({ message });
+        if (res.action === Share.dismissedAction) return;
+      }
+      onShared?.();
+    } catch {
+      // User cancelled the share sheet.
+    }
+  };
+
+  const copy = async () => {
+    await Clipboard.setStringAsync(url);
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    onShared?.();
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <PrimaryButton label="Share gift" icon="📤" onPress={share} />
+      <View style={styles.row}>
+        <PrimaryButton
+          label={showQr ? 'Hide QR' : 'Show QR code'}
+          variant="secondary"
+          onPress={() => {
+            setShowQr((v) => !v);
+            if (!showQr) onShared?.();
+          }}
+          style={styles.half}
+        />
+        <PrimaryButton label={copied ? 'Copied!' : 'Copy link'} variant="secondary" onPress={copy} style={styles.half} />
+      </View>
+      {showQr ? (
+        <View style={styles.qr}>
+          <GiftQRCode value={url} />
+          <Text style={styles.qrHint}>Let them scan this with their phone camera.</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.sm },
+  row: { flexDirection: 'row', gap: space.sm },
+  half: { flex: 1, paddingHorizontal: space.sm },
+  qr: { alignItems: 'center', gap: space.sm, marginTop: space.md },
+  qrHint: { ...font.small, color: colors.inkMuted },
+});
