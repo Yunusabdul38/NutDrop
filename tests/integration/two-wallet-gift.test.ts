@@ -119,4 +119,27 @@ describe('two-wallet gift (live test mint)', () => {
     await alice.ops.send.cancel(prepared.operationId);
     expect(await spendable(alice)).toBe(30);
   }, 120_000);
+
+  it('restoring from the same seed recovers the ecash (NUT-09/NUT-13)', async () => {
+    const seed = crypto.getRandomValues(new Uint8Array(64));
+    const original = await initializeCoco({ repo: new MemoryRepositories(), seedGetter: async () => seed });
+    wallets.push(original);
+    await original.mint.addMint(MINT, { trusted: true });
+    await fund(original, 64);
+    // Spend some so restore must find both change and remaining proofs.
+    const p = await prepareGiftSend(original, MINT, 10);
+    await original.ops.send.execute(p.operationId);
+    const expected = await spendable(original);
+
+    // "New phone": empty storage, same seed.
+    const restored = await initializeCoco({ repo: new MemoryRepositories(), seedGetter: async () => seed });
+    wallets.push(restored);
+    await restored.mint.addMint(MINT, { trusted: true });
+    expect(await spendable(restored)).toBe(0);
+    await restored.wallet.restore(MINT);
+    // Gift proofs are derived from the same seed (NUT-13), so restore (NUT-09)
+    // also finds the still-unclaimed gift: it reappears in the balance.
+    expect(await spendable(restored)).toBe(expected + p.tokenAmount);
+  }, 180_000);
 });
+

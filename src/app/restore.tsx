@@ -47,6 +47,10 @@ export default function Restore() {
       />
       <Text style={styles.count}>{wordCount} / 12 words</Text>
       {error ? <Notice tone="danger">{error}</Notice> : null}
+      <Notice tone="info" title="Unopened gifts come back">
+        Gifts you sent that nobody has opened yet will show up in your balance again. Spending those sats cancels the
+        gifts, so their links stop working.
+      </Notice>
     </Screen>
   );
 }

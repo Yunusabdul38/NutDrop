@@ -1,4 +1,5 @@
 import { Redirect, router } from 'expo-router';
+import * as Linking from 'expo-linking';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -11,7 +12,7 @@ let devRedirected = false;
 export default function Index() {
   const { status, error, boot } = useAppStore();
 
-  // Dev-only: start Metro with EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1 | app | tour to
+  // Dev-only: start Metro with EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1 | app | tour | openurl to
   // jump straight into an on-device check (avoids iOS deep-link prompts).
   // Navigate once, from an effect: a render-time <Redirect> re-fires on every
   // status change and can start duplicate runs or hijack navigation.
@@ -19,11 +20,17 @@ export default function Index() {
   useEffect(() => {
     if (!autorun || devRedirected) return;
     devRedirected = true;
+    if (autorun === 'openurl') {
+      // Exercise the real OS deep-link path (iOS doesn't prompt when an app opens its own scheme).
+      const url = process.env.EXPO_PUBLIC_DEV_OPEN_URL;
+      if (url) setTimeout(() => void Linking.openURL(url), 1500);
+      return;
+    }
     router.replace(
       autorun === 'app' ? '/dev/cashu-check?autorun=1&suite=app' : autorun === 'tour' ? '/dev/tour' : '/dev/cashu-check?autorun=1',
     );
   }, [autorun]);
-  if (autorun) return null;
+  if (autorun && autorun !== 'openurl') return null;
 
   if (status === 'no_wallet') return <Redirect href="/welcome" />;
   if (status === 'ready') return <Redirect href="/home" />;

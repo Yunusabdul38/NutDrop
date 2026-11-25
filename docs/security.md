@@ -44,6 +44,10 @@ Ecash is a claim on the mint that issued it. NutDrop:
 - If the mint can't be reached, the status is **"Status unavailable"**, not "Unclaimed".
 - A gift row is written as `preparing` *before* the send executes and reconciled against Coco on next launch, so an app kill can't leave a phantom or lost gift.
 
+## Restoring a wallet and unclaimed gifts
+
+Gift tokens are derived from the wallet's seed (NUT-13). Restoring from the recovery phrase (NUT-09) therefore finds **every proof the mint still considers unspent, including gifts nobody has claimed yet**. They reappear in the restored balance (verified in `tests/integration`). Spending them is effectively taking those gifts back: the recipient's link stops working. The Restore screen says this up front.
+
 ## Web
 
 The web build is a **preview-only** claim page in this milestone: it shows the gift and offers "Open in NutDrop" or "copy the token into another Cashu wallet" (with a bearer-token warning). It has no wallet, because browsers have no Keychain equivalent. Browser-native claiming is a later milestone.
