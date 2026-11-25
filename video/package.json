@@ -4,9 +4,11 @@
   "description": "NutDrop motion demo (Remotion). Render: npm run render",
   "scripts": {
     "music": "node scripts/beat.mjs 48.5 public/music.wav 120,330,420,675,885,1065,1230,1335",
-    "studio": "npm run music && remotion studio src/index.ts",
-    "render": "npm run music && remotion render src/index.ts NutDrop out/nutdrop.mp4 --browser-executable=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\"",
-    "render:vertical": "npm run music && remotion render src/index.ts NutDropVertical out/nutdrop-vertical.mp4 --browser-executable=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\""
+    "studio": "npm run music && npm run voice && remotion studio src/index.ts",
+    "render": "npm run music && npm run voice && remotion render src/index.ts NutDrop out/nutdrop.mp4 --browser-executable=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\"",
+    "render:vertical": "npm run music && npm run voice && remotion render src/index.ts NutDropVertical out/nutdrop-vertical.mp4 --browser-executable=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\"",
+    "voice": "node scripts/voice.mjs",
+    "thumbnail": "remotion still src/index.ts Thumbnail out/thumbnail.png --browser-executable=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" && remotion still src/index.ts ThumbnailSquare out/thumbnail-square.png --browser-executable=\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\""
   },
   "dependencies": {
     "@remotion/cli": "4.0.543",

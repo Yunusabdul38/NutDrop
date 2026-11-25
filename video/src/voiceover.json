@@ -1,0 +1,55 @@
+{
+  "_note": "Voiceover script. `at` = start frame (30fps). Scene starts: Memory 0, Alerts 120, Flip 240, Logo 330, Create 420, Claim 675, Giveaway 885, Fundraise 1065, Proof 1230, End 1335.",
+  "lines": [
+    {
+      "id": "01",
+      "at": 12,
+      "text": "Money used to come with a card. Something to hold on to."
+    },
+    {
+      "id": "02",
+      "at": 135,
+      "text": "Now? It's just an alert."
+    },
+    {
+      "id": "03",
+      "at": 248,
+      "text": "Nut Drop brings the card back."
+    },
+    {
+      "id": "04",
+      "at": 340,
+      "text": "Give money a little more meaning."
+    },
+    {
+      "id": "05",
+      "at": 432,
+      "text": "Pick an amount. Choose a card. And say something real."
+    },
+    {
+      "id": "06",
+      "at": 684,
+      "text": "They open it like a real gift. An envelope, your note, and the sats land in their wallet."
+    },
+    {
+      "id": "07",
+      "at": 900,
+      "text": "Running a giveaway? Lock it behind a riddle. The first to crack it wins."
+    },
+    {
+      "id": "08",
+      "at": 1078,
+      "text": "Raising for a cause? Share one link. Only you can collect it."
+    },
+    {
+      "id": "09",
+      "at": 1242,
+      "text": "Real bitcoin e-cash, built on Cashu."
+    },
+    {
+      "id": "10",
+      "at": 1345,
+      "text": "Nut Drop. Give money a little more meaning."
+    }
+  ]
+}
