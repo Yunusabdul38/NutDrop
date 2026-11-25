@@ -97,7 +97,7 @@ Built in November:
 - **Gift layer**: gift links with the token in the URL fragment, sanitised card metadata, an amount hint that can't inflate the value, gift history and status tracking via NUT-07, safe take-back, crash-safe gift records (`src/core/gifts`, `src/core/storage`).
 - **Claim robustness**: resuming an interrupted receive with `ops.receive.refresh` instead of re-claiming, which would wrongly report "already claimed".
 - **The app**: all screens, gift designs, gift-box and card animations, confetti, share sheet / QR / copy, and a web preview-and-hand-off claim page (`src/app`, `src/components`).
-- **Verification**: unit tests, live two-wallet integration tests, two on-device test suites and a screenshot tour run in the iOS dev build.
+- **Verification**: unit tests, live two-wallet integration tests (send, claim, double-claim, take-back, cancel, restore), and two on-device test suites plus a screenshot tour, all passing in dev builds on **both iOS and Android**.
 
 Existing work we build on (not ours): [Coco](https://github.com/cashubtc/coco), [cashu-ts](https://github.com/cashubtc/cashu-ts), Expo and React Native, `@scure/bip39`, `@noble/hashes`, zustand, zod, react-native-qrcode-svg, and the public test mint `testnut.cashu.space`.
 

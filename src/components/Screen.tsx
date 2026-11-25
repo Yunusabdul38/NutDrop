@@ -24,10 +24,16 @@ interface Props {
 function useKeyboardInset(bottomSafeArea: number) {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   useEffect(() => {
-    if (Platform.OS !== 'ios') return; // Android resizes the window itself
+    if (Platform.OS === 'web') return;
+    // Android has no "will" events; with edge-to-edge (enforced since SDK 54)
+    // the window no longer resizes for the keyboard, so pad on both platforms.
+    const [show, hide] =
+      Platform.OS === 'ios'
+        ? (['keyboardWillShow', 'keyboardWillHide'] as const)
+        : (['keyboardDidShow', 'keyboardDidHide'] as const);
     const subs = [
-      Keyboard.addListener('keyboardWillShow', (e: KeyboardEvent) => setKeyboardHeight(e.endCoordinates.height)),
-      Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0)),
+      Keyboard.addListener(show, (e: KeyboardEvent) => setKeyboardHeight(e.endCoordinates.height)),
+      Keyboard.addListener(hide, () => setKeyboardHeight(0)),
     ];
     return () => subs.forEach((sub) => sub.remove());
   }, []);
@@ -35,9 +41,17 @@ function useKeyboardInset(bottomSafeArea: number) {
 }
 
 /** Page shell: safe area, cream background, max width for web/tablet, sticky footer for primary actions. */
-export function Screen({ children, footer, scroll = true, background = colors.cream, contentStyle, edges = ['top', 'bottom'] }: Props) {
+export function Screen({
+  children,
+  footer,
+  scroll = true,
+  background = colors.cream,
+  contentStyle,
+  edges = ['top', 'bottom'],
+}: Props) {
   const insets = useSafeAreaInsets();
-  const keyboardInset = useKeyboardInset(edges.includes('bottom') ? insets.bottom : 0);
+  // iOS keyboards cover the home-indicator inset; Android keyboards sit above the nav bar.
+  const keyboardInset = useKeyboardInset(Platform.OS === 'ios' && edges.includes('bottom') ? insets.bottom : 0);
 
   const body = scroll ? (
     <ScrollView

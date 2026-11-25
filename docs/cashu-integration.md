@@ -64,8 +64,8 @@ claimService.claimGift(...)    ops.receive.execute → success only when `finali
 | Layer | What | Where |
 |---|---|---|
 | Unit | amounts, fees, link encoding, sanitising, redaction, error mapping | `tests/*.test.ts` (`npm test`) |
-| Live integration (Node) | two wallets: fee-covered gift, claim detection, double claim, reclaim, cancel | `tests/integration` (`npm run test:integration`) |
-| On device (iOS dev build) | Coco + Expo SQLite + SecureStore on Hermes; two separate wallets | `src/core/cashu/self-test.ts` |
-| On device, app flows | the app's own services: top up → create → share → claim → status → receive → take back | `src/core/dev/app-flow-test.ts` |
+| Live integration (Node) | two wallets: fee-covered gift, claim detection, double claim, reclaim, cancel, restore from seed | `tests/integration` (`npm run test:integration`) |
+| On device (iOS + Android dev builds) | Coco + Expo SQLite + SecureStore on Hermes; two separate wallets | `src/core/cashu/self-test.ts` |
+| On device, app flows (iOS + Android) | the app's own services: top up → create → share → claim → status → receive → take back | `src/core/dev/app-flow-test.ts` |
 
 Run the on-device suites by starting Metro with `EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1` (Cashu check) or `=app` (app flows), or from Settings → Developer in a dev build.
