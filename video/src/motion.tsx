@@ -123,59 +123,7 @@ export function Body({ children, delay = 0, color = c.ink2, size = 32, width }: 
   );
 }
 
-/** Caption pill at the bottom, as in social promos (also makes the video work muted). */
-export function Caption({ text, from, to, dark = false }: { text: string; from: number; to: number; dark?: boolean }) {
-  const frame = useCurrentFrame();
-  const p = interpolate(frame, [from, from + 8, to - 8, to], [0, 1, 1, 0], clamp);
-  if (frame < from || frame > to) return null;
-  return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 44, pointerEvents: 'none' }}>
-      <div
-        style={{
-          fontFamily: sans,
-          fontWeight: 500,
-          fontSize: 24,
-          color: dark ? c.ink : c.paper,
-          background: dark ? 'rgba(255,253,249,0.92)' : 'rgba(22,19,15,0.82)',
-          padding: '10px 20px',
-          borderRadius: 999,
-          opacity: p,
-          transform: `translateY(${(1 - p) * 8}px)`,
-        }}
-      >
-        {text}
-      </div>
-    </AbsoluteFill>
-  );
-}
 
-/** A rotated sticker that slaps onto the frame with overshoot. */
-export function Sticker({ text, delay = 0, bg = c.red, color = c.ink, rotate = -5, size = 96 }: { text: string; delay?: number; bg?: string; color?: string; rotate?: number; size?: number }) {
-  const s = useSpring(delay, { damping: 9, stiffness: 220, mass: 0.7 });
-  const frame = useCurrentFrame();
-  if (frame < delay) return null;
-  const scale = interpolate(s, [0, 1], [2.4, 1]);
-  return (
-    <div
-      style={{
-        fontFamily: sans,
-        fontWeight: 800,
-        fontSize: size,
-        letterSpacing: -1,
-        color,
-        background: bg,
-        padding: `${size * 0.22}px ${size * 0.42}px`,
-        borderRadius: 14,
-        transform: `rotate(${rotate}deg) scale(${scale})`,
-        opacity: Math.min(1, s * 3),
-        boxShadow: '0 18px 40px rgba(0,0,0,0.35), 0 2px 0 rgba(0,0,0,0.2)',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {text}
-    </div>
-  );
-}
 
 /** iPhone-style frame around a real app screenshot. Screens cross-fade when `src` is a list. */
 export function Phone({

@@ -1,7 +1,7 @@
 import React from 'react';
-import { AbsoluteFill, Audio, getStaticFiles, interpolate, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Easing, getStaticFiles, interpolate, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
 import { c, cards, loadFonts, sans, serif, serifItalic } from './brand';
-import { Body, Caption, Chip, Confetti, ease, GiftCardArt, Kinetic, Overline, Phone, Sticker, useSpring } from './motion';
+import { Body, Chip, Confetti, ease, GiftCardArt, Kinetic, Overline, Phone, useSpring } from './motion';
 
 loadFonts();
 
@@ -41,68 +41,194 @@ function Split({ text, phone }: { text: React.ReactNode; phone: React.ReactNode 
 
 // ---------------------------------------------------------------- scenes
 
-/** 1. Hook. */
-function Hook() {
+/** 1. Memory: money used to arrive inside a card. */
+function Memory() {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const vertical = height > width * 1.2;
+  const rise = useSpring(4, { damping: 18, stiffness: 80 });
+  const open = interpolate(frame, [34, 70], [0, 1], { ...clamp, easing: ease });
+  const note = interpolate(frame, [58, 84], [0, 1], { ...clamp, easing: ease });
+  const exit = interpolate(frame, [104, 120], [0, 1], { ...clamp, easing: ease });
   return (
-    <Scene bg={c.ink} wipe={false}>
-      <AbsoluteFill style={{ justifyContent: 'center', padding: '0 90px', gap: 26 }}>
-        <Kinetic text="Sending money is easy." size={92} color={c.paper} delay={6} out={110} />
-        <Kinetic text="Giving it *well* isn’t." size={92} color={c.paper} delay={40} out={110} />
+    <Scene bg={c.paper} wipe={false}>
+      <AbsoluteFill
+        style={
+          vertical
+            ? { alignItems: 'center', paddingTop: 170, gap: 120 }
+            : { flexDirection: 'row', alignItems: 'center', padding: '0 80px', gap: 30 }
+        }
+      >
+        <div style={{ width: vertical ? 900 : 470 }}>
+          <Kinetic text="Money used to come with a *card.*" size={vertical ? 96 : 80} delay={8} out={104} />
+        </div>
+        <div
+          style={{
+            flex: vertical ? undefined : 1,
+            display: 'flex',
+            justifyContent: 'center',
+            perspective: 1600,
+            transform: `translateY(${(1 - rise) * 300 + exit * -40}px) scale(${1 - exit * 0.1})`,
+            opacity: rise * (1 - exit),
+          }}
+        >
+          {/* banknote slides out of the card */}
+          <div style={{ position: 'relative', width: 400, height: 520 }}>
+            <div
+              style={{
+                position: 'absolute',
+                left: 70,
+                top: 60 - note * 210,
+                width: 270,
+                height: 140,
+                borderRadius: 10,
+                background: 'linear-gradient(135deg, #7FA77B, #4E7D5A)',
+                border: '3px solid #DDE9D3',
+                boxShadow: '0 10px 24px rgba(22,19,15,0.2)',
+                transform: `rotate(${-6 + note * 4}deg)`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 22px',
+                boxSizing: 'border-box',
+                fontFamily: serif,
+                fontSize: 52,
+                color: '#EEF5E8',
+              }}
+            >
+              <span>50</span>
+              <div style={{ width: 70, height: 70, borderRadius: '50%', border: '3px solid #DDE9D3' }} />
+              <span>50</span>
+            </div>
+            {/* inside of the card */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: 18,
+                background: c.surface,
+                boxShadow: '0 30px 70px rgba(22,19,15,0.22)',
+                padding: 40,
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+              }}
+            >
+              <div style={{ fontFamily: serifItalic, fontSize: 44, color: c.ink, lineHeight: 1.15, opacity: note }}>
+                Happy birthday, love. Buy yourself something nice.
+              </div>
+              <div style={{ fontFamily: serifItalic, fontSize: 34, color: c.ink2, marginTop: 18, opacity: note }}>
+                — Mum
+              </div>
+            </div>
+            {/* the front cover swings open */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: 18,
+                background: c.red,
+                transformOrigin: 'left center',
+                transform: `rotateY(${-open * 160}deg)`,
+                backfaceVisibility: 'hidden',
+                boxShadow: '0 30px 70px rgba(22,19,15,0.28)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                alignItems: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              <div style={{ position: 'absolute', right: -70, top: -70, width: 260, height: 260, borderRadius: '50%', border: `34px solid ${c.gold}` }} />
+              <div style={{ position: 'absolute', left: -40, bottom: -50, width: 180, height: 180, borderRadius: '50%', background: c.gold, opacity: 0.35 }} />
+              <div style={{ fontFamily: serif, fontSize: 72, color: '#FFF6EA', textAlign: 'center', lineHeight: 1 }}>
+                Happy
+                <br />
+                <span style={{ fontFamily: serifItalic }}>birthday</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </AbsoluteFill>
-      <Caption text="Money is easy to send. It’s hard to give." from={8} to={112} />
     </Scene>
   );
 }
 
-/** 2. Why it feels cold today. */
-function Pain() {
+/** 2. Now: a cold stack of notifications. */
+function Alerts() {
+  const { width, height } = useVideoConfig();
+  const vertical = height > width * 1.2;
   const items = [
-    { t: 'Bank transfer', s: 'Feels like paying a bill', x: -230, y: -210, r: -4, d: 2 },
-    { t: '0x71C…9A2B?', s: 'Crypto address', x: 200, y: -10, r: 5, d: 16, mono: true },
-    { t: 'Gift card', s: 'Expires in 12 months', x: -170, y: 200, r: 3, d: 30 },
+    { app: 'BANK', time: 'now', title: 'Credit alert', body: 'Transfer received: 5,000.00', d: 22 },
+    { app: 'WALLET', time: '1m ago', title: 'Payment received', body: '+0.00021 BTC', d: 34 },
+    { app: 'TRANSFER', time: '3m ago', title: 'Completed', body: 'Ref TRX-88412-AB', d: 46 },
   ];
   return (
     <Scene bg={c.ink}>
-      <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center' }}>
-        {items.map((it) => (
-          <Float key={it.t} {...it} />
-        ))}
+      <AbsoluteFill style={{ alignItems: 'center', paddingTop: vertical ? 220 : 110, gap: vertical ? 120 : 60 }}>
+        <Kinetic text="Now it’s just an *alert.*" size={vertical ? 96 : 84} color={c.paper} delay={4} align="center" width={980} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: vertical ? 860 : 700 }}>
+          {items.map((it) => (
+            <Notification key={it.app} {...it} />
+          ))}
+        </div>
       </AbsoluteFill>
-      <Caption text="Transfers feel like bills. Addresses get in the way. Gift cards expire." from={8} to={118} />
     </Scene>
   );
 }
 
-function Float({ t, s, x, y, r, d, mono }: { t: string; s: string; x: number; y: number; r: number; d: number; mono?: boolean }) {
+function Notification({ app, time, title, body, d }: { app: string; time: string; title: string; body: string; d: number }) {
   const frame = useCurrentFrame();
-  const p = useSpring(d, { damping: 14, stiffness: 110 });
-  const drift = Math.sin((frame + d * 3) / 22) * 6;
+  const p = useSpring(d, { damping: 17, stiffness: 140 });
+  // everything falls away just before the drop
+  const fall = interpolate(frame, [108, 122], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
   return (
     <div
       style={{
-        position: 'absolute',
-        transform: `translate(${x}px, ${y + drift + (1 - p) * 80}px) rotate(${r}deg) scale(${0.85 + p * 0.15})`,
-        opacity: p,
-        background: '#24201A',
-        border: '1.5px solid #3A342C',
-        borderRadius: 22,
-        padding: '32px 42px',
-        minWidth: 400,
+        background: 'rgba(245,241,234,0.09)',
+        border: '1px solid rgba(245,241,234,0.12)',
+        borderRadius: 26,
+        padding: '22px 26px',
+        display: 'flex',
+        gap: 20,
+        alignItems: 'center',
+        transform: `translateY(${(1 - p) * -120 + fall * 700}px) scale(${0.94 + p * 0.06}) rotate(${fall * (d % 2 ? 8 : -8)}deg)`,
+        opacity: p * (1 - fall * 0.6),
+        filter: `grayscale(1)`,
       }}
     >
-      <div style={{ fontFamily: mono ? 'Menlo, monospace' : sans, fontWeight: 700, fontSize: 50, color: c.paper }}>{t}</div>
-      <div style={{ fontFamily: sans, fontWeight: 500, fontSize: 30, color: '#E58B6F', marginTop: 8 }}>{s}</div>
+      <div style={{ width: 58, height: 58, borderRadius: 14, background: '#3A3630', flexShrink: 0 }} />
+      <div style={{ flex: 1, fontFamily: sans }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 20, fontWeight: 600, letterSpacing: 1.5, color: 'rgba(245,241,234,0.5)' }}>
+          <span>{app}</span>
+          <span style={{ letterSpacing: 0 }}>{time}</span>
+        </div>
+        <div style={{ fontSize: 30, fontWeight: 600, color: 'rgba(245,241,234,0.9)', marginTop: 4 }}>{title}</div>
+        <div style={{ fontSize: 26, fontWeight: 400, color: 'rgba(245,241,234,0.6)' }}>{body}</div>
+      </div>
     </div>
   );
 }
 
-/** 3. The turn. */
-function NotAnymore() {
+/** 3. The drop: a gift card flips in, in colour. Lands on the music's drop. */
+function Flip() {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const vertical = height > width * 1.2;
+  const s = useSpring(0, { damping: 11, stiffness: 150, mass: 0.8 });
+  const flash = interpolate(frame, [0, 3, 10], [0.0, 0.55, 0], clamp);
+  const card = cards[0];
   return (
-    <Scene bg={c.ink}>
-      <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <Sticker text="NOT ANYMORE." delay={4} bg={c.red} color={c.paper} rotate={-6} size={104} />
+    <Scene bg={c.paper} wipe={false}>
+      <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', gap: 70, perspective: 1800 }}>
+        <div style={{ transform: `rotateY(${(1 - s) * 120}deg) rotateZ(${(1 - s) * -12}deg) scale(${0.6 + s * 0.4})` }}>
+          <GiftCardArt {...card} label="A gift for you" amount={21} width={vertical ? 820 : 640} />
+        </div>
+        <Kinetic text="Bring the *card* back." size={vertical ? 100 : 86} delay={14} align="center" width={1000} />
       </AbsoluteFill>
+      <Confetti from={2} colors={[c.red, c.gold, c.pink, c.teal]} count={90} originX={0.5} spread={2.6} />
+      <AbsoluteFill style={{ background: '#fff', opacity: flash }} />
     </Scene>
   );
 }
@@ -153,7 +279,6 @@ function Create() {
         }
         phone={<Phone screens={['send-amount', 'send-design', 'send-personalize']} frameStep={[0, 82, 162]} delay={4} />}
       />
-      <Caption text="Choose any amount in sats, a design, and a personal note." from={10} to={250} dark />
     </Scene>
   );
 }
@@ -212,7 +337,6 @@ function Claim() {
         phone={<Phone screens={frames} frameStep={starts} delay={2} />}
       />
       <Confetti from={86} colors={[c.gold, '#F7EBD0', c.red, c.sage]} originX={0.73} spread={1.1} />
-      <Caption text="No account needed to open it. Sender covers the fees." from={20} to={200} />
     </Scene>
   );
 }
@@ -233,7 +357,6 @@ function Giveaway() {
         }
         phone={<Phone screens={['giveaway-success', 'claim-locked']} frameStep={[0, 100]} delay={2} />}
       />
-      <Caption text="Post the QR anywhere. The answer decrypts the gift on their phone." from={20} to={170} />
     </Scene>
   );
 }
@@ -256,7 +379,6 @@ function Fundraise() {
         }
         phone={<Phone screens={['fund-public', 'fund-donate']} frameStep={[0, 95]} delay={2} />}
       />
-      <Caption text="Unlisted. Only people you share it with can find it." from={20} to={160} />
     </Scene>
   );
 }
@@ -304,22 +426,23 @@ function End() {
 
 // ---------------------------------------------------------------- timeline
 
+/** Scene lengths in frames. 120 BPM at 30fps = 15 frames per beat, so every cut lands on a beat. */
 export const TIMELINE: [React.FC, number][] = [
-  [Hook, 115],
-  [Pain, 125],
-  [NotAnymore, 70],
+  [Memory, 120], // beats 0-8
+  [Alerts, 120], // beats 8-16
+  [Flip, 90], // beat 16: the drop
   [Logo, 90],
   [Create, 255],
   [Claim, 210],
-  [Giveaway, 175],
+  [Giveaway, 180],
   [Fundraise, 165],
-  [Proof, 100],
-  [End, 120],
+  [Proof, 105],
+  [End, 120], // outro
 ];
 export const TOTAL = TIMELINE.reduce((n, [, d]) => n + d, 0);
 
-/** Optional soundtrack: drop a royalty-free track at public/music.mp3 and re-render. */
-const music = getStaticFiles().find((f) => f.name === 'music.mp3');
+/** Soundtrack: public/music.wav (generated by scripts/beat.mjs) or your own public/music.mp3. */
+const music = getStaticFiles().find((f) => f.name === 'music.mp3' || f.name === 'music.wav');
 
 export function NutDrop() {
   let at = 0;
