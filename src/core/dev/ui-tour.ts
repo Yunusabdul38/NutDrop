@@ -20,10 +20,10 @@ import { hasWallet } from '../security/seed';
  */
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const mark = async (name: string, settleMs = 2500) => {
+const mark = async (name: string, settleMs = 2500, holdMs = 1800) => {
   await wait(settleMs);
   console.log(`[scenario] at ${name}`);
-  await wait(1800); // time for the screenshot
+  await wait(holdMs); // time for the screenshot
 };
 
 export async function runUiTour(): Promise<void> {
@@ -50,7 +50,7 @@ export async function runUiTour(): Promise<void> {
     useDraftStore.getState().set({
       recipientName: 'Musa',
       senderName: 'Yunus',
-      message: 'Happy birthday! Hope this brings a smile to your face. 🎂',
+      message: 'Happy birthday! Hope this brings a smile to your face.',
     });
     router.push('/send/personalize');
     await mark('send-personalize');
@@ -99,14 +99,26 @@ export async function runUiTour(): Promise<void> {
       const linkId = `tour${Date.now().toString(36)}`;
       const incoming = buildGiftUrl(linkId, {
         token: other.wallet.encodeToken(token),
-        presentation: { theme: 'celebration', senderName: 'Aisha', recipientName: 'Yunus', message: 'Congratulations! You earned this. 🎉' },
+        presentation: {
+          theme: 'celebration',
+          senderName: 'Aisha',
+          recipientName: 'Yunus',
+          message: 'Congratulations! You earned this.',
+        },
         giftAmount: 21,
       });
       devSetGiftLinkUrl(incoming);
       router.push(`/gift/${linkId}`);
       await mark('claim-closed');
-      router.setParams({ devPhase: 'revealed' });
-      await mark('claim-revealed');
+      // Open the envelope automatically and capture the animation mid-flight.
+      // 5x slow motion: seal 0.5-1.4s, flap 1-3.3s, card 3-6s after the open starts.
+      router.setParams({ devSlowMo: '5', devAutoOpen: '100' });
+      await mark('envelope-seal', 900, 0);
+      await mark('envelope-flap', 1600, 0);
+      await mark('envelope-card', 2000, 0);
+      await mark('claim-revealed', 3500);
+      router.setParams({ devPhase: 'choose' });
+      await mark('claim-choose');
       router.setParams({ devPhase: 'external' });
       await mark('claim-external');
       router.setParams({ devPhase: 'trust' });
@@ -127,7 +139,7 @@ export async function runUiTour(): Promise<void> {
     await mark('topup');
     router.back();
     await wait(800);
-    router.push('/backup');
+    router.push('/backup?onboarding=1');
     await mark('backup');
     router.back();
     await wait(800);

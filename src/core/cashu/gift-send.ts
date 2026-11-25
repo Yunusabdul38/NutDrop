@@ -94,7 +94,8 @@ export async function prepareGiftSend(coco: Manager, mintUrl: string, giftAmount
     await coco.ops.send.cancel(op.id);
     padding = claimFee;
   }
-  if (!chosen) throw new NutDropError('unknown', 'We could not work out the fees for this gift. Try a different amount.');
+  if (!chosen)
+    throw new NutDropError('unknown', 'We could not work out the fees for this gift. Try a different amount.');
 
   const tokenAmount = toSats(chosen.amount);
   const sendFee = toSats(chosen.fee);

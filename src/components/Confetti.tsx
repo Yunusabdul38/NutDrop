@@ -64,7 +64,12 @@ export function Confetti({ colors, count = 36 }: Props) {
   const { width, height } = useWindowDimensions();
   if (reduceMotion) return null;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       {Array.from({ length: count }, (_, i) => (
         <Piece key={i} index={i} color={colors[i % colors.length]} width={width} height={height} />
       ))}

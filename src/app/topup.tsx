@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
+import { Check, Copy, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -10,7 +11,7 @@ import { IS_TEST_MINT } from '../config';
 import { NutDropError } from '../core/cashu/errors';
 import { walletService } from '../core/cashu/wallet-service';
 import { useAppStore } from '../state/app-store';
-import { colors, font, radius, space } from '../theme';
+import { colors, fonts, radius, space, type } from '../theme';
 import { formatSats } from '../utils/amount';
 
 const PRESETS = [1_000, 5_000, 21_000];
@@ -49,8 +50,13 @@ export default function TopUp() {
     return (
       <Screen footer={<PrimaryButton label="Done" onPress={() => router.back()} />}>
         <View style={styles.center}>
-          <Text style={{ fontSize: 64 }}>✨</Text>
-          <Text style={styles.title}>+{formatSats(amount)} sats</Text>
+          <View style={styles.doneIcon}>
+            <Check size={28} color={colors.paper} strokeWidth={2.6} />
+          </View>
+          <View style={styles.amountRow}>
+            <Text style={styles.title}>+{formatSats(amount)}</Text>
+            <Text style={styles.unit}>sats</Text>
+          </View>
           <Text style={styles.body}>Added to your wallet. Time to make someone smile.</Text>
         </View>
       </Screen>
@@ -61,7 +67,7 @@ export default function TopUp() {
     <Screen
       footer={
         phase === 'pick' || phase === 'error' ? (
-          <PrimaryButton label={`Get ${formatSats(amount)} sats`} onPress={start} />
+          <PrimaryButton label={`Add ${formatSats(amount)} sats`} icon={Zap} onPress={start} />
         ) : null
       }
     >
@@ -73,7 +79,7 @@ export default function TopUp() {
 
       {phase === 'pick' || phase === 'error' ? (
         <>
-          <Text style={styles.label}>How many sats?</Text>
+          <Text style={styles.label}>How much would you like to add?</Text>
           <View style={styles.chips}>
             {PRESETS.map((p) => (
               <Pressable
@@ -95,10 +101,11 @@ export default function TopUp() {
             <>
               <Text style={styles.body}>Pay this Lightning invoice from any Lightning wallet.</Text>
               <View style={styles.qr}>
-                <QRCode value={invoice} size={220} color={colors.ink} />
+                <QRCode value={invoice} size={220} color={colors.ink} backgroundColor={colors.surface} />
               </View>
               <PrimaryButton
                 label="Copy invoice"
+                icon={Copy}
                 variant="secondary"
                 onPress={() => Clipboard.setStringAsync(invoice)}
               />
@@ -115,23 +122,39 @@ export default function TopUp() {
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center', gap: space.md, marginTop: space.lg },
-  title: { ...font.title, color: colors.ink },
-  body: { ...font.body, color: colors.inkSoft, textAlign: 'center' },
-  label: { ...font.heading, color: colors.ink, marginTop: space.lg, marginBottom: space.md },
+  center: { alignItems: 'center', gap: space.md, marginTop: space.xl },
+  doneIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.positive,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  title: { fontFamily: fonts.serif, fontSize: 64, lineHeight: 70, color: colors.ink, letterSpacing: -1 },
+  unit: { fontFamily: fonts.sansSemibold, fontSize: 17, color: colors.ink2 },
+  body: { ...type.body, textAlign: 'center' },
+  label: { ...type.title, fontSize: 28, lineHeight: 32, marginTop: space.lg, marginBottom: space.lg },
   chips: { flexDirection: 'row', gap: space.sm, marginBottom: space.md },
   chip: {
     flex: 1,
-    paddingVertical: space.md,
+    paddingVertical: space.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.card,
+    backgroundColor: colors.surface,
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.line,
   },
-  chipActive: { borderColor: colors.ink, backgroundColor: colors.creamDeep },
-  chipText: { ...font.label, fontSize: 17, color: colors.inkSoft },
-  chipTextActive: { color: colors.ink },
-  qr: { padding: space.md, backgroundColor: colors.white, borderRadius: radius.lg },
+  chipActive: { borderColor: colors.ink, backgroundColor: colors.ink },
+  chipText: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink },
+  chipTextActive: { color: colors.paper },
+  qr: {
+    padding: space.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+  },
   waiting: { flexDirection: 'row', gap: space.sm, alignItems: 'center', marginTop: space.md },
 });

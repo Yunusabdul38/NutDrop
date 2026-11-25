@@ -51,13 +51,19 @@ export function toNutDropError(err: unknown): NutDropError {
   if (code === 11001 || /already spent|token.*spent|proofs.*spent/.test(lower)) kind = 'already_spent';
   else if (name === 'OperationInProgressError' || /in progress|locked/.test(lower)) kind = 'in_progress';
   else if (name === 'UnknownMintError' || /not trusted|untrusted|unknown mint/.test(lower)) kind = 'untrusted_mint';
-  else if (name === 'UnitMismatchError' || name === 'UnitValidationError' || /unit/.test(lower) && /mismatch|unsupported/.test(lower))
+  else if (
+    name === 'UnitMismatchError' ||
+    name === 'UnitValidationError' ||
+    (/unit/.test(lower) && /mismatch|unsupported/.test(lower))
+  )
     kind = 'wrong_unit';
-  else if (name === 'TokenValidationError' || /invalid token|decode|could not parse/.test(lower)) kind = 'invalid_token';
+  else if (name === 'TokenValidationError' || /invalid token|decode|could not parse/.test(lower))
+    kind = 'invalid_token';
   else if (/insufficient|not enough/.test(lower)) kind = 'insufficient_funds';
   else if (name === 'MintFetchError' || name === 'HttpResponseError' || /5\d\d|bad gateway|unavailable/.test(lower))
     kind = 'mint_unavailable';
-  else if (name === 'NetworkError' || /network|fetch failed|timeout|timed out|failed to fetch/.test(lower)) kind = 'network';
+  else if (name === 'NetworkError' || /network|fetch failed|timeout|timed out|failed to fetch/.test(lower))
+    kind = 'network';
 
   return new NutDropError(kind, friendlyMessage[kind], message);
 }

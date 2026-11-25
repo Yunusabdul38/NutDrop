@@ -5,7 +5,7 @@ import { Notice } from '../components/Notice';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { Screen } from '../components/Screen';
 import { useAppStore } from '../state/app-store';
-import { colors, font, radius, space } from '../theme';
+import { colors, fonts, radius, space, type } from '../theme';
 
 export default function Restore() {
   const restoreWallet = useAppStore((s) => s.restoreWallet);
@@ -21,14 +21,20 @@ export default function Restore() {
       await restoreWallet(phrase);
       router.replace('/home');
     } catch (err) {
-      setError(err instanceof Error && /not valid/.test(err.message) ? err.message : 'We could not restore this wallet.');
+      setError(
+        err instanceof Error && /not valid/.test(err.message) ? err.message : 'We could not restore this wallet.',
+      );
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Screen footer={<PrimaryButton label="Restore wallet" onPress={onRestore} loading={busy} disabled={wordCount !== 12} />}>
+    <Screen
+      edges={['bottom']}
+      footer={<PrimaryButton label="Restore wallet" onPress={onRestore} loading={busy} disabled={wordCount !== 12} />}
+    >
+      <Text style={styles.title}>Restore your wallet</Text>
       <Text style={styles.body}>Enter your 12-word recovery phrase, separated by spaces.</Text>
       <TextInput
         style={styles.input}
@@ -41,11 +47,11 @@ export default function Restore() {
         autoComplete="off"
         importantForAutofill="no"
         secureTextEntry={false}
-        placeholder="word1 word2 word3 …"
-        placeholderTextColor={colors.inkMuted}
+        placeholder="apple river …"
+        placeholderTextColor={colors.muted}
         accessibilityLabel="Recovery phrase"
       />
-      <Text style={styles.count}>{wordCount} / 12 words</Text>
+      <Text style={[styles.count, wordCount === 12 && styles.countDone]}>{wordCount} of 12 words</Text>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Notice tone="info" title="Unopened gifts come back">
         Gifts you sent that nobody has opened yet will show up in your balance again. Spending those sats cancels the
@@ -56,17 +62,21 @@ export default function Restore() {
 }
 
 const styles = StyleSheet.create({
-  body: { ...font.body, color: colors.inkSoft, marginBottom: space.md },
+  title: { ...type.title, marginBottom: space.sm },
+  body: { ...type.body, marginBottom: space.lg },
   input: {
-    ...font.body,
-    minHeight: 140,
-    backgroundColor: colors.card,
+    fontFamily: fonts.serif,
+    fontSize: 22,
+    lineHeight: 30,
+    minHeight: 150,
+    backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.line,
     padding: space.md,
     color: colors.ink,
     textAlignVertical: 'top',
   },
-  count: { ...font.small, color: colors.inkMuted, marginVertical: space.sm, textAlign: 'right' },
+  count: { ...type.caption, marginVertical: space.sm, textAlign: 'right' },
+  countDone: { color: colors.positive },
 });

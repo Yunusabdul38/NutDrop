@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { runCashuSelfTest, type StepResult } from '../../core/cashu/self-test';
 import { runAppFlowTest } from '../../core/dev/app-flow-test';
-import { colors, font, radius, space } from '../../theme';
+import { colors, radius, space, type } from '../../theme';
 
 const ICON = { ok: '✅', fail: '❌', info: 'ℹ️' } as const;
 
@@ -30,7 +30,9 @@ export default function CashuCheck() {
     await runner((r) => {
       setResults((prev) => [...prev, r]);
       // Mirror to Metro so results are visible in the terminal too (no secrets in here).
-      console.log(`[cashu-check] ${ICON[r.status]} ${r.step}${r.detail ? ` — ${r.detail}` : ''}${r.ms != null ? ` (${r.ms}ms)` : ''}`);
+      console.log(
+        `[cashu-check] ${ICON[r.status]} ${r.step}${r.detail ? ` — ${r.detail}` : ''}${r.ms != null ? ` (${r.ms}ms)` : ''}`,
+      );
     });
     setRunning(false);
     suiteRunning = false;
@@ -74,14 +76,20 @@ export default function CashuCheck() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.cream },
+  fill: { flex: 1, backgroundColor: colors.paper },
   content: { padding: space.lg, gap: space.md },
-  title: { ...font.title, color: colors.ink },
-  body: { ...font.body, color: colors.inkSoft },
+  title: { ...type.title, color: colors.ink },
+  body: { ...type.body, color: colors.ink2 },
   list: { gap: space.sm },
-  row: { flexDirection: 'row', gap: space.sm, backgroundColor: colors.card, borderRadius: radius.md, padding: space.md },
+  row: {
+    flexDirection: 'row',
+    gap: space.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.md,
+  },
   icon: { fontSize: 16 },
-  step: { ...font.label, color: colors.ink },
-  detail: { ...font.small, color: colors.inkSoft, marginTop: 2 },
-  ms: { ...font.small, color: colors.inkMuted },
+  step: { ...type.label, color: colors.ink },
+  detail: { ...type.caption, color: colors.ink2, marginTop: 2 },
+  ms: { ...type.caption, color: colors.muted },
 });

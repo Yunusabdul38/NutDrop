@@ -45,7 +45,7 @@ export function Screen({
   children,
   footer,
   scroll = true,
-  background = colors.cream,
+  background = colors.paper,
   contentStyle,
   edges = ['top', 'bottom'],
 }: Props) {

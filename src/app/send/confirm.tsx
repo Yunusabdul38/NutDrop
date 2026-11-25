@@ -1,16 +1,28 @@
 import { router } from 'expo-router';
+import { Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { GiftCard } from '../../components/GiftCard';
 import { Notice } from '../../components/Notice';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
+import { StepHeader } from '../../components/StepHeader';
 import { NutDropError } from '../../core/cashu/errors';
 import { sendService, type PreparedSend } from '../../core/cashu/send-service';
 import { walletService } from '../../core/cashu/wallet-service';
 import { giftService } from '../../core/gifts/gift-service';
 import { useAppStore } from '../../state/app-store';
 import { useDraftStore } from '../../state/draft-store';
-import { colors, font, giftThemes, radius, space } from '../../theme';
+import { colors, fonts, giftThemes, radius, space, type } from '../../theme';
+import type { GiftTheme } from '../../types/gift';
 import { satsLabel } from '../../utils/amount';
 
 type Phase = 'preparing' | 'review' | 'creating' | 'error';
@@ -79,69 +91,96 @@ export default function Confirm() {
     }
   };
 
+  const t = giftThemes[draft.theme];
+
   if (phase === 'creating') {
     return (
-      <Screen scroll={false}>
+      <Screen scroll={false} edges={['bottom']}>
         <View style={styles.center}>
-          <Text style={{ fontSize: 64 }}>🎁</Text>
-          <Text style={styles.title}>Preparing your gift…</Text>
-          <ActivityIndicator color={colors.ink} />
+          <Sealing theme={draft.theme} amount={draft.amount} recipientName={draft.recipientName.trim() || undefined} />
+          <Text style={styles.sealingTitle}>Sealing your gift…</Text>
+          <Text style={type.caption}>This takes a moment. Please keep the app open.</Text>
         </View>
       </Screen>
     );
   }
 
-  const t = giftThemes[draft.theme];
   return (
     <Screen
+      edges={['bottom']}
       footer={
         phase === 'review' ? (
-          <PrimaryButton label="Confirm and create gift" onPress={confirm} />
+          <PrimaryButton label="Confirm and send" icon={Lock} onPress={confirm} />
         ) : phase === 'error' ? (
           <PrimaryButton label="Go back" variant="secondary" onPress={() => router.back()} />
-        ) : null
+        ) : (
+          <PrimaryButton label="Calculating fees" onPress={() => {}} loading />
+        )
       }
     >
-      <Text style={styles.title}>Review your gift</Text>
+      <StepHeader step={5} title="Review" />
 
-      <View style={styles.card}>
-        <Row label="Gift amount" value={satsLabel(draft.amount)} />
-        <Row
-          label="Fees"
-          value={
-            phase === 'preparing' ? '…' : prepared ? satsLabel(prepared.sendFee + prepared.recipientFee) : '—'
-          }
-        />
-        <View style={styles.divider} />
-        <Row
-          label="Total deducted"
-          value={prepared ? satsLabel(prepared.totalDeducted) : '…'}
-          strong
-        />
+      <View style={styles.mini}>
+        <View style={styles.miniCard}>
+          <GiftCard theme={draft.theme} amount={draft.amount} recipientName={draft.recipientName.trim() || undefined} />
+        </View>
+        <View style={styles.miniMeta}>
+          <Text style={type.overline}>{t.label}</Text>
+          <Text style={styles.miniTo} numberOfLines={1}>
+            {draft.recipientName.trim() ? `For ${draft.recipientName.trim()}` : 'For someone special'}
+          </Text>
+          {draft.message.trim() ? (
+            <Text style={styles.miniMsg} numberOfLines={2}>
+              “{draft.message.trim()}”
+            </Text>
+          ) : null}
+        </View>
       </View>
 
-      <View style={styles.card}>
-        <Row label="Recipient" value={draft.recipientName.trim() || '—'} />
-        <Row label="Gift type" value={`${t.emoji} ${t.label}`} />
-        {draft.message.trim() ? (
-          <View style={{ gap: 4 }}>
-            <Text style={styles.rowLabel}>Message</Text>
-            <Text style={styles.message}>“{draft.message.trim()}”</Text>
-          </View>
-        ) : null}
-        <Row label="Mint" value={mintUrl.replace(/^https?:\/\//, '')} />
+      <View style={styles.receipt}>
+        <Row label="Gift" value={satsLabel(draft.amount)} />
+        <Row
+          label="Fees"
+          value={phase === 'preparing' ? '…' : prepared ? satsLabel(prepared.sendFee + prepared.recipientFee) : '—'}
+        />
+        <View style={styles.rule} />
+        <View style={styles.totalRow}>
+          <Text style={type.label}>Total</Text>
+          <Text style={styles.total}>{prepared ? satsLabel(prepared.totalDeducted) : '…'}</Text>
+        </View>
+        <Text style={[type.caption, styles.mint]}>Sent from {mintUrl.replace(/^https?:\/\//, '')}</Text>
       </View>
 
       {prepared && prepared.sendFee + prepared.recipientFee > 0 ? (
-        <Notice tone="info" title="You cover all the fees">{feeExplanation(prepared, draft.recipientName.trim())}</Notice>
+        <Notice tone="info" title="You cover every fee">
+          {feeExplanation(prepared, draft.recipientName.trim())}
+        </Notice>
       ) : null}
       {phase === 'error' && error ? <Notice tone="danger">{error}</Notice> : null}
       {phase === 'review' ? (
-        <Notice tone="warning" title="Treat the link like cash">
-          Anyone who has the gift link can claim it. Send it privately — don’t post it publicly.
-        </Notice>
+        <View style={styles.gap}>
+          <Notice tone="warning" title="The link is the gift">
+            Anyone with the link can open it. Send it privately — don’t post it publicly.
+          </Notice>
+        </View>
       ) : null}
     </Screen>
+  );
+}
+
+/** Card gently breathing while the Cashu send executes. */
+function Sealing({ theme, amount, recipientName }: { theme: GiftTheme; amount: number; recipientName?: string }) {
+  const pulse = useSharedValue(1);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => {
+    if (reduceMotion) return;
+    pulse.set(withRepeat(withSequence(withTiming(0.97, { duration: 700 }), withTiming(1, { duration: 700 })), -1));
+  }, [pulse, reduceMotion]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.get() }] }));
+  return (
+    <Animated.View style={[styles.sealCard, style]}>
+      <GiftCard theme={theme} amount={amount} recipientName={recipientName} />
+    </Animated.View>
   );
 }
 
@@ -157,11 +196,11 @@ function feeExplanation(p: PreparedSend, recipient: string): string {
   return `The mint charges ${parts.join(' and ')}. ${pay}, so ${who} ${verb} the full ${satsLabel(p.giftAmount)}.`;
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
-      <Text style={[styles.rowLabel, strong && styles.strong]}>{label}</Text>
-      <Text style={[styles.rowValue, strong && styles.strong]} numberOfLines={1}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue} numberOfLines={1}>
         {value}
       </Text>
     </View>
@@ -169,13 +208,29 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
-  title: { ...font.title, color: colors.ink, marginBottom: space.md },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, gap: space.md, marginBottom: space.md },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  sealCard: { width: '86%', marginBottom: space.xl },
+  sealingTitle: { ...type.title, fontSize: 28 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.lg },
+  miniCard: { width: 118 },
+  miniMeta: { flex: 1, gap: 3 },
+  miniTo: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink },
+  miniMsg: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 20, color: colors.ink2 },
+  receipt: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    padding: space.lg,
+    gap: space.md,
+    marginBottom: space.md,
+  },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
-  rowLabel: { ...font.body, color: colors.inkSoft },
-  rowValue: { ...font.body, color: colors.ink, flexShrink: 1, textAlign: 'right' },
-  strong: { fontWeight: '800', color: colors.ink },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
-  message: { ...font.body, color: colors.ink, fontStyle: 'italic' },
+  rowLabel: { ...type.body, color: colors.ink2 },
+  rowValue: { ...type.bodyStrong, flexShrink: 1, textAlign: 'right' },
+  rule: { height: 1, backgroundColor: colors.ink, opacity: 0.85 },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  total: { fontFamily: fonts.serif, fontSize: 34, color: colors.ink },
+  mint: { marginTop: -space.xs },
+  gap: { marginTop: space.sm },
 });

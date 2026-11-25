@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
+import { RefreshCw, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
-import { GiftCard } from '../../components/GiftCard';
+import { GiftCard, GiftNote } from '../../components/GiftCard';
 import { GiftStatusBadge } from '../../components/GiftStatusBadge';
 import { Notice } from '../../components/Notice';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -10,7 +11,7 @@ import { ShareActions } from '../../components/ShareActions';
 import { NutDropError } from '../../core/cashu/errors';
 import { giftService } from '../../core/gifts/gift-service';
 import { useAppStore } from '../../state/app-store';
-import { colors, font, space } from '../../theme';
+import { colors, space, type } from '../../theme';
 import type { Gift } from '../../types/gift';
 
 const OUTSTANDING = ['ready', 'shared', 'unknown'];
@@ -84,7 +85,7 @@ export default function SentGift() {
     } catch (err) {
       setError(
         err instanceof NutDropError && err.kind === 'already_spent'
-          ? 'Too late — this gift has already been claimed. 🎉'
+          ? 'Too late — this gift has already been opened.'
           : 'We couldn’t take the gift back right now. It is still claimable.',
       );
       await giftService.checkGiftStatus(gift);
@@ -97,13 +98,18 @@ export default function SentGift() {
 
   return (
     <Screen>
-      <GiftCard {...gift} compact />
+      <GiftCard {...gift} />
+      <GiftNote message={gift.message} senderName={gift.senderName} style={styles.note} />
       <View style={styles.statusRow}>
         <GiftStatusBadge gift={gift} />
-        <Text style={styles.date}>Created {new Date(gift.createdAt).toLocaleString()}</Text>
+        <Text style={type.caption}>
+          {new Date(gift.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+        </Text>
       </View>
       {gift.status === 'unknown' ? (
-        <Notice tone="info">We can’t confirm this gift’s status right now. Try checking again when you’re online.</Notice>
+        <Notice tone="info">
+          We can’t confirm this gift’s status right now. Try checking again when you’re online.
+        </Notice>
       ) : null}
       {gift.status === 'failed' ? (
         <Notice tone="danger">This gift was not created. No sats left your wallet.</Notice>
@@ -123,20 +129,34 @@ export default function SentGift() {
         ) : null}
         {OUTSTANDING.includes(gift.status) ? (
           <>
-            <PrimaryButton label="Check if it was opened" variant="secondary" onPress={check} loading={checking} />
-            <PrimaryButton label="Take gift back" variant="ghost" onPress={reclaim} loading={busy} />
+            <PrimaryButton
+              label="Check if it was opened"
+              icon={RefreshCw}
+              variant="secondary"
+              onPress={check}
+              loading={checking}
+            />
+            <PrimaryButton label="Take gift back" icon={Undo2} variant="ghost" onPress={reclaim} loading={busy} />
           </>
         ) : null}
       </View>
 
-      <Text style={styles.tech}>Mint: {gift.mintUrl}</Text>
+      <Text style={styles.tech}>Issued by {gift.mintUrl.replace(/^https?:\/\//, '')}</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: space.md },
-  date: { ...font.small, color: colors.inkMuted },
-  actions: { gap: space.sm, marginTop: space.md },
-  tech: { ...font.small, color: colors.inkMuted, textAlign: 'center', marginTop: space.xl },
+  note: { marginTop: space.md },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: space.lg,
+    paddingBottom: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  actions: { gap: space.sm },
+  tech: { ...type.caption, textAlign: 'center', marginTop: space.xl },
 });

@@ -1,105 +1,118 @@
 import { router } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Keypad } from '../../components/Keypad';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { Screen } from '../../components/Screen';
+import { StepHeader } from '../../components/StepHeader';
 import { useAppStore } from '../../state/app-store';
 import { useDraftStore } from '../../state/draft-store';
-import { colors, font, radius, space } from '../../theme';
-import { amountErrorMessage, formatSats, parseSats, validateGiftAmount } from '../../utils/amount';
+import { colors, fonts, radius, space, type } from '../../theme';
+import { amountErrorMessage, formatSats, MAX_GIFT_SATS, validateGiftAmount } from '../../utils/amount';
 
 const SUGGESTED = [500, 1_000, 2_100, 5_000, 10_000];
 
 export default function Amount() {
   const spendable = useAppStore((s) => s.balance?.spendable ?? 0);
   const draft = useDraftStore();
-  const [input, setInput] = useState(draft.amount ? String(draft.amount) : '');
-  const [touched, setTouched] = useState(false);
+  const [digits, setDigits] = useState(draft.amount ? String(draft.amount) : '');
 
-  const validation = validateGiftAmount(input, spendable);
-  const showError = touched && !validation.ok && input !== '';
-  const parsed = parseSats(input);
+  const validation = validateGiftAmount(digits, spendable);
+  const value = digits ? Number(digits) : 0;
+
+  const onKey = (k: string) => {
+    if (k === 'clear') return setDigits('');
+    if (k === 'del') return setDigits((d) => d.slice(0, -1));
+    setDigits((d) => {
+      const next = (d === '0' ? '' : d) + k;
+      return Number(next) > MAX_GIFT_SATS ? d : next;
+    });
+  };
 
   const next = () => {
-    setTouched(true);
     if (!validation.ok) return;
     draft.set({ amount: validation.sats });
     router.push('/send/design');
   };
 
+  const error = digits && !validation.ok ? amountErrorMessage[validation.reason] : null;
+
   return (
-    <Screen footer={<PrimaryButton label="Continue" onPress={next} disabled={!validation.ok} />}>
-      <Text style={styles.title}>How much happiness{'\n'}are you sending?</Text>
+    <SafeAreaView style={styles.fill} edges={['bottom']}>
+      <View style={styles.column}>
+        <StepHeader step={1} title="How much?" />
 
-      <View style={styles.amountBox}>
-        <TextInput
-          value={parsed !== null ? formatSats(parsed) : input}
-          onChangeText={(t) => {
-            setTouched(true);
-            setInput(t.replace(/[^\d]/g, ''));
-          }}
-          keyboardType="number-pad"
-          inputMode="numeric"
-          placeholder="0"
-          placeholderTextColor={colors.line}
-          style={styles.amountInput}
-          autoFocus
-          maxLength={9}
-          accessibilityLabel="Gift amount in sats"
-        />
-        <Text style={styles.unit}>sats</Text>
-      </View>
-
-      <View style={styles.chips}>
-        {SUGGESTED.map((s) => (
-          <Pressable
-            key={s}
-            onPress={() => {
-              setTouched(true);
-              setInput(String(s));
-            }}
-            disabled={s > spendable}
-            style={[styles.chip, parsed === s && styles.chipActive, s > spendable && { opacity: 0.35 }]}
-            accessibilityRole="button"
-            accessibilityLabel={`${formatSats(s)} sats`}
+        <View style={styles.display}>
+          <Text
+            style={[styles.amount, !digits && styles.placeholder]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            accessibilityLabel={`${formatSats(value)} sats`}
+            accessibilityLiveRegion="polite"
           >
-            <Text style={[styles.chipText, parsed === s && styles.chipTextActive]}>{formatSats(s)}</Text>
-          </Pressable>
-        ))}
-      </View>
+            {formatSats(value)}
+          </Text>
+          <Text style={styles.unit}>sats</Text>
+          <Text style={[type.caption, styles.balance, error && styles.error]}>
+            {error ?? `You have ${formatSats(spendable)} sats`}
+          </Text>
+        </View>
 
-      <Text style={[styles.balance, showError && styles.error]} accessibilityLiveRegion="polite">
-        {showError && !validation.ok ? amountErrorMessage[validation.reason] : `Your balance: ${formatSats(spendable)} sats`}
-      </Text>
-    </Screen>
+        <View style={styles.chips}>
+          {SUGGESTED.map((s) => {
+            const active = value === s;
+            const affordable = s <= spendable;
+            return (
+              <Pressable
+                key={s}
+                onPress={() => setDigits(String(s))}
+                disabled={!affordable}
+                style={[styles.chip, active && styles.chipActive, !affordable && styles.chipDisabled]}
+                accessibilityRole="button"
+                accessibilityLabel={`${formatSats(s)} sats`}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{formatSats(s)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Keypad onKey={onKey} />
+        <PrimaryButton label="Continue" iconRight={ArrowRight} onPress={next} disabled={!validation.ok} />
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...font.title, color: colors.ink, textAlign: 'center', marginTop: space.md },
-  amountBox: { alignItems: 'center', marginVertical: space.xl },
-  amountInput: {
-    fontSize: 64,
-    fontWeight: '800',
-    color: colors.ink,
-    textAlign: 'center',
-    minWidth: 120,
-    letterSpacing: -2,
-    padding: 0,
+  fill: { flex: 1, backgroundColor: colors.paper },
+  column: {
+    flex: 1,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
-  unit: { ...font.heading, color: colors.inkMuted },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
+  display: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 140 },
+  amount: { fontFamily: fonts.serif, fontSize: 84, lineHeight: 92, letterSpacing: -2, color: colors.ink },
+  placeholder: { color: colors.lineStrong },
+  unit: { fontFamily: fonts.sansSemibold, fontSize: 16, color: colors.ink2, marginTop: -4 },
+  balance: { marginTop: space.sm },
+  error: { color: colors.danger },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: space.md },
   chip: {
-    paddingHorizontal: space.md + 2,
-    paddingVertical: space.sm + 2,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radius.pill,
-    backgroundColor: colors.card,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
-  chipActive: { borderColor: colors.ink, backgroundColor: colors.creamDeep },
-  chipText: { ...font.label, color: colors.inkSoft },
-  chipTextActive: { color: colors.ink },
-  balance: { ...font.body, color: colors.inkMuted, textAlign: 'center', marginTop: space.lg },
-  error: { color: colors.danger, fontWeight: '600' },
+  chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipDisabled: { opacity: 0.35 },
+  chipText: { fontFamily: fonts.sansSemibold, fontSize: 13.5, color: colors.ink },
+  chipTextActive: { color: colors.paper },
 });

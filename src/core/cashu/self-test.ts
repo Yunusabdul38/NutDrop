@@ -100,7 +100,11 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
       createCocoManager({ dbName: 'selftest-recipient.db', seedGetter: await testSeed('recipient') }),
     );
 
-    await step('Sender trusts mint', () => sender!.mint.addMint(mintUrl, { trusted: true }), () => 'keysets loaded');
+    await step(
+      'Sender trusts mint',
+      () => sender!.mint.addMint(mintUrl, { trusted: true }),
+      () => 'keysets loaded',
+    );
     await step('Recipient trusts mint', () => recipient!.mint.addMint(mintUrl, { trusted: true }));
 
     const startSender = await spendable(sender);
@@ -130,19 +134,25 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
     const token = await step(
       'Execute send → token',
       async () => {
-        const { token: t, operation } = await sender!.ops.send.execute(prepared.operationId, { memo: 'NutDrop self-test' });
+        const { token: t, operation } = await sender!.ops.send.execute(prepared.operationId, {
+          memo: 'NutDrop self-test',
+        });
         if (operation.state !== 'pending') throw new Error(`unexpected state ${operation.state}`);
         return sender!.wallet.encodeToken(t);
       },
       (t) => `token created (${t.length} chars, not shown)`,
     );
 
-    await step('Sender balance reduced by gift + all fees', async () => {
-      const after = await spendable(sender!);
-      const expected = beforeSend - prepared.totalDeducted;
-      if (after !== expected) throw new Error(`expected ${expected}, got ${after}`);
-      return after;
-    }, (b) => `sender spendable ${b}`);
+    await step(
+      'Sender balance reduced by gift + all fees',
+      async () => {
+        const after = await spendable(sender!);
+        const expected = beforeSend - prepared.totalDeducted;
+        if (after !== expected) throw new Error(`expected ${expected}, got ${after}`);
+        return after;
+      },
+      (b) => `sender spendable ${b}`,
+    );
 
     const parsed = await step('Gift link round-trip (token only in #fragment)', async () => {
       const url = buildGiftUrl('selftest01', {
@@ -156,11 +166,15 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
       return p;
     });
 
-    await step('Token metadata (amount from proofs)', async () => {
-      const meta = getTokenMetadata(parsed.token);
-      if (meta.amount.toNumber() !== prepared.tokenAmount) throw new Error(`amount ${meta.amount.toNumber()}`);
-      return meta;
-    }, (m) => `${m.amount.toNumber()} ${m.unit} (gift ${GIFT_AMOUNT} + covered fee)`);
+    await step(
+      'Token metadata (amount from proofs)',
+      async () => {
+        const meta = getTokenMetadata(parsed.token);
+        if (meta.amount.toNumber() !== prepared.tokenAmount) throw new Error(`amount ${meta.amount.toNumber()}`);
+        return meta;
+      },
+      (m) => `${m.amount.toNumber()} ${m.unit} (gift ${GIFT_AMOUNT} + covered fee)`,
+    );
 
     const recvPrepared = await step(
       'Recipient prepares receive',
@@ -168,18 +182,26 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
       (r) => `fee ${r.fee.toNumber()} sat`,
     );
 
-    await step('Recipient executes receive', async () => {
-      const op = await recipient!.ops.receive.execute(recvPrepared.id);
-      if (op.state !== 'finalized') throw new Error(`state ${op.state}`);
-      return op;
-    }, (op) => `finalized, +${op.amount.toNumber() - op.fee.toNumber()} sats`);
+    await step(
+      'Recipient executes receive',
+      async () => {
+        const op = await recipient!.ops.receive.execute(recvPrepared.id);
+        if (op.state !== 'finalized') throw new Error(`state ${op.state}`);
+        return op;
+      },
+      (op) => `finalized, +${op.amount.toNumber() - op.fee.toNumber()} sats`,
+    );
 
-    await step(`Recipient nets EXACTLY ${GIFT_AMOUNT} sats`, async () => {
-      const after = await spendable(recipient!);
-      const expected = startRecipient + GIFT_AMOUNT;
-      if (after !== expected) throw new Error(`expected ${expected}, got ${after}`);
-      return after;
-    }, (b) => `recipient spendable ${b}`);
+    await step(
+      `Recipient nets EXACTLY ${GIFT_AMOUNT} sats`,
+      async () => {
+        const after = await spendable(recipient!);
+        const expected = startRecipient + GIFT_AMOUNT;
+        if (after !== expected) throw new Error(`expected ${expected}, got ${after}`);
+        return after;
+      },
+      (b) => `recipient spendable ${b}`,
+    );
 
     await step('Sender sees gift claimed (NUT-07 refresh)', async () => {
       const op = await sender!.ops.send.refresh(prepared.operationId);
@@ -187,24 +209,32 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
       return op.state;
     });
 
-    await step('Double claim is rejected', async () => {
-      try {
-        const again = await recipient!.ops.receive.prepare({ token: parsed.token });
-        await recipient!.ops.receive.execute(again.id);
-      } catch (err) {
-        return (err as { code?: number }).code;
-      }
-      throw new Error('second claim succeeded');
-    }, (code) => `rejected${code ? ` (code ${code})` : ''}`);
+    await step(
+      'Double claim is rejected',
+      async () => {
+        try {
+          const again = await recipient!.ops.receive.prepare({ token: parsed.token });
+          await recipient!.ops.receive.execute(again.id);
+        } catch (err) {
+          return (err as { code?: number }).code;
+        }
+        throw new Error('second claim succeeded');
+      },
+      (code) => `rejected${code ? ` (code ${code})` : ''}`,
+    );
 
-    await step('Persistence: reopen sender wallet from SQLite', async () => {
-      const before = await spendable(sender!);
-      await sender!.dispose();
-      sender = await createCocoManager({ dbName: 'selftest-sender.db', seedGetter: await testSeed('sender') });
-      const after = await spendable(sender);
-      if (after !== before) throw new Error(`before ${before}, after reopen ${after}`);
-      return after;
-    }, (b) => `balance survived restart (${b})`);
+    await step(
+      'Persistence: reopen sender wallet from SQLite',
+      async () => {
+        const before = await spendable(sender!);
+        await sender!.dispose();
+        sender = await createCocoManager({ dbName: 'selftest-sender.db', seedGetter: await testSeed('sender') });
+        const after = await spendable(sender);
+        if (after !== before) throw new Error(`before ${before}, after reopen ${after}`);
+        return after;
+      },
+      (b) => `balance survived restart (${b})`,
+    );
 
     report({ step: 'ALL CHECKS PASSED', status: 'ok' });
     return true;

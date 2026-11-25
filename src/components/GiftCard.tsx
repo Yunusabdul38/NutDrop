@@ -1,80 +1,124 @@
-import { StyleSheet, Text, View } from 'react-native';
-import type { GiftPresentation } from '../types/gift';
+import { useState } from 'react';
+import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import type { GiftPresentation, GiftTheme } from '../types/gift';
 import { formatSats } from '../utils/amount';
-import { font, giftThemes, radius, shadow, space } from '../theme';
+import { colors, fonts, giftThemes, radius, shadow, space } from '../theme';
+import { GiftArt } from './GiftArt';
 
 interface Props extends GiftPresentation {
   amount: number;
+  /** Older call sites pass this; the card is a fixed ratio now. */
   compact?: boolean;
+  /** Artwork only, no text (background cards in a stack). */
+  bare?: boolean;
+  style?: ViewStyle;
 }
 
-/** Deterministic confetti positions so the card looks the same every render. */
-const DOTS = [
-  { top: 14, left: 22, size: 10 },
-  { top: 40, right: 30, size: 14 },
-  { top: 90, left: 12, size: 6 },
-  { bottom: 60, right: 16, size: 8 },
-  { bottom: 22, left: 40, size: 12 },
-  { top: 18, right: 90, size: 6 },
-  { bottom: 30, right: 80, size: 6 },
-];
+/** Design width the type scale is tuned for; the card scales its type to its real width. */
+const BASE_W = 330;
 
-/** The gift as the recipient sees it. Used in preview, success and claim screens. */
-export function GiftCard({ theme, amount, senderName, recipientName, message, compact }: Props) {
+/**
+ * The gift as an object: a stationery-weight card with the design's artwork,
+ * the recipient, and the amount set in serif. Typography scales with the
+ * card's width so it reads the same as a hero, a mini card or a thumbnail.
+ * Layout keeps all text on the left; artwork lives on the right.
+ */
+export function GiftCard({ theme, amount, recipientName, senderName, message, bare, style }: Props) {
   const t = giftThemes[theme];
+  const [w, setW] = useState(0);
+  const k = w ? Math.min(1.25, Math.max(0.3, w / BASE_W)) : 1;
+
   return (
     <View
-      style={[styles.card, { backgroundColor: t.background }, compact && styles.compact]}
-      accessible
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={[
+        styles.card,
+        { backgroundColor: t.background, padding: space.lg * k, borderRadius: radius.lg * Math.max(0.55, k) },
+        style,
+      ]}
+      accessible={!bare}
       accessibilityLabel={`${t.label} gift${recipientName ? ` for ${recipientName}` : ''}: ${formatSats(amount)} sats${
         senderName ? ` from ${senderName}` : ''
-      }. ${message ?? ''}`}
+      }${message ? `. ${message}` : ''}`}
     >
-      {DOTS.map((d, i) => (
-        <View
-          key={i}
-          style={[
-            styles.dot,
-            { ...d, width: d.size, height: d.size, backgroundColor: t.confetti[i % t.confetti.length] },
-          ]}
-        />
-      ))}
-      <View style={[styles.ribbon, { backgroundColor: t.ribbon }]} />
-      <Text style={styles.emoji}>{t.emoji}</Text>
-      <Text style={[styles.kicker, { color: t.accent }]}>
-        {recipientName ? `A GIFT FOR ${recipientName.toUpperCase()}` : 'A GIFT FOR YOU'}
-      </Text>
-      <Text style={[styles.amount, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
-        {formatSats(amount)}
-        <Text style={styles.unit}> sats</Text>
-      </Text>
-      {message ? <Text style={[styles.message, { color: t.ink }]}>“{message}”</Text> : null}
-      {senderName ? <Text style={[styles.from, { color: t.accent }]}>From {senderName}</Text> : null}
+      <View style={StyleSheet.absoluteFill}>
+        <GiftArt theme={theme} width="100%" height="100%" />
+      </View>
+      {bare || !w ? null : (
+        <>
+          <View>
+            <Text style={[styles.wordmark, { color: t.ink, fontSize: 22 * k, lineHeight: 26 * k }]}>NutDrop</Text>
+            <Text
+              style={[
+                styles.kind,
+                { color: t.ink, fontSize: Math.max(6, 10 * k), letterSpacing: 1.6 * k, marginTop: 2 * k },
+              ]}
+            >
+              {t.label}
+            </Text>
+          </View>
+          <View style={styles.bottom}>
+            <Text style={[styles.for, { color: t.ink, fontSize: 14 * k, marginBottom: 2 * k }]} numberOfLines={1}>
+              {recipientName ? `For ${recipientName}` : 'A gift for you'}
+            </Text>
+            <View style={[styles.amountRow, { gap: 6 * k }]}>
+              <Text style={[styles.amount, { color: t.ink, fontSize: 56 * k, lineHeight: 60 * k }]} numberOfLines={1}>
+                {formatSats(amount)}
+              </Text>
+              <Text style={[styles.unit, { color: t.ink, fontSize: 16 * k }]}>sats</Text>
+            </View>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** The handwritten-feeling message card that accompanies a gift. */
+export function GiftNote({ message, senderName, style }: { message?: string; senderName?: string; style?: ViewStyle }) {
+  if (!message && !senderName) return null;
+  return (
+    <View style={[styles.note, style]}>
+      {message ? <Text style={styles.noteText}>{message}</Text> : null}
+      {senderName ? <Text style={styles.sign}>— {senderName}</Text> : null}
+    </View>
+  );
+}
+
+/** Small card for list rows. */
+export function GiftThumb({ theme, size = 52 }: { theme: GiftTheme; size?: number }) {
+  const t = giftThemes[theme];
+  return (
+    <View style={[styles.thumb, { width: size, height: size * 0.66, backgroundColor: t.background }]}>
+      <GiftArt theme={theme} width="100%" height="100%" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.xl,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xl + space.sm,
-    paddingBottom: space.xl,
-    alignItems: 'center',
+    width: '100%',
+    aspectRatio: 1.586,
     overflow: 'hidden',
-    // Visible edge even when the page uses the same theme colour (claim screen).
-    borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.75)',
+    justifyContent: 'space-between',
     ...shadow.card,
   },
-  compact: { paddingTop: space.lg, paddingBottom: space.lg },
-  // Ribbon runs down the left edge so it never sits under the amount or message.
-  ribbon: { position: 'absolute', top: 0, bottom: 0, left: 22, width: 14, opacity: 0.45 },
-  dot: { position: 'absolute', borderRadius: 999, opacity: 0.8 },
-  emoji: { fontSize: 56, marginBottom: space.sm },
-  kicker: { ...font.small, fontWeight: '800', letterSpacing: 1.5, marginBottom: space.sm, textAlign: 'center' },
-  amount: { ...font.display, textAlign: 'center' },
-  unit: { fontSize: 20, fontWeight: '700' },
-  message: { ...font.body, fontSize: 18, lineHeight: 26, textAlign: 'center', marginTop: space.md, fontStyle: 'italic' },
-  from: { ...font.label, marginTop: space.md },
+  wordmark: { fontFamily: fonts.serif, letterSpacing: -0.2 },
+  kind: { fontFamily: fonts.sansBold, textTransform: 'uppercase', opacity: 0.8 },
+  bottom: { maxWidth: '68%' },
+  for: { fontFamily: fonts.sansSemibold, opacity: 0.9 },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline' },
+  amount: { fontFamily: fonts.serif, letterSpacing: -1 },
+  unit: { fontFamily: fonts.sansSemibold, opacity: 0.85 },
+  note: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    ...shadow.soft,
+  },
+  noteText: { fontFamily: fonts.serifItalic, fontSize: 22, lineHeight: 29, color: colors.ink },
+  sign: { fontFamily: fonts.sansSemibold, fontSize: 14, color: colors.ink2, marginTop: space.md },
+  thumb: { borderRadius: 8, overflow: 'hidden' },
 });

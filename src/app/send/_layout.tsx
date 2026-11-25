@@ -7,10 +7,10 @@ export default function SendLayout() {
       screenOptions={{
         headerShown: true,
         headerTitle: '',
-        headerStyle: { backgroundColor: colors.cream },
+        headerStyle: { backgroundColor: colors.paper },
         headerShadowVisible: false,
         headerTintColor: colors.ink,
-        contentStyle: { backgroundColor: colors.cream },
+        contentStyle: { backgroundColor: colors.paper },
         headerBackButtonDisplayMode: 'minimal',
       }}
     >

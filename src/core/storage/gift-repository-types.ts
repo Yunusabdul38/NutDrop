@@ -1,13 +1,7 @@
 import type { Gift, GiftDirection, GiftStatus } from '../../types/gift';
 
 export type GiftEventType =
-  | 'created'
-  | 'shared'
-  | 'status_changed'
-  | 'claim_started'
-  | 'claimed'
-  | 'reclaimed'
-  | 'failed';
+  'created' | 'shared' | 'status_changed' | 'claim_started' | 'claimed' | 'reclaimed' | 'failed';
 
 /**
  * Persistence for gift metadata (non-secret). Bearer tokens are NOT stored

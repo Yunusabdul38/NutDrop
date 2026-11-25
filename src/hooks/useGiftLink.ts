@@ -26,9 +26,13 @@ export function useGiftLink(giftId: string): GiftLinkState {
       if (cancelled) return;
       const parsed = url ? parseGiftUrl(url) : null;
       if (parsed && parsed.giftId === giftId) {
-        setState({ status: 'ok', token: parsed.token, presentation: parsed.presentation, giftAmount: parsed.giftAmount });
-      }
-      else setState({ status: 'invalid' });
+        setState({
+          status: 'ok',
+          token: parsed.token,
+          presentation: parsed.presentation,
+          giftAmount: parsed.giftAmount,
+        });
+      } else setState({ status: 'invalid' });
     })();
     return () => {
       cancelled = true;

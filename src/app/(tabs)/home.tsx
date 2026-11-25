@@ -1,14 +1,19 @@
 import { router, useFocusEffect } from 'expo-router';
+import { ArrowUpRight, Plus, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftListItem } from '../../components/GiftListItem';
-import { Notice } from '../../components/Notice';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useAppStore } from '../../state/app-store';
 import { useDraftStore } from '../../state/draft-store';
-import { colors, font, radius, shadow, space } from '../../theme';
+import { colors, fonts, radius, space, type } from '../../theme';
 import { formatSats } from '../../utils/amount';
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
 
 export default function Home() {
   const { balance, gifts, refreshBalance, refreshGifts, backupAcknowledged } = useAppStore();
@@ -29,71 +34,87 @@ export default function Home() {
   };
 
   const spendable = balance?.spendable ?? 0;
+  const recent = gifts.slice(0, 4);
 
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />}
+        showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.brand}>NUTDROP</Text>
-
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Your available money</Text>
-          <Text style={styles.balance} accessibilityLabel={`${formatSats(spendable)} sats available`}>
-            {balance ? formatSats(spendable) : '—'}
-            <Text style={styles.unit}> sats</Text>
-          </Text>
-          {balance && balance.reserved > 0 ? (
-            <Text style={styles.reserved}>+ {formatSats(balance.reserved)} sats in gifts not yet opened</Text>
-          ) : null}
-          <Pressable onPress={() => router.push('/topup')} accessibilityRole="button" style={styles.addPill}>
-            <Text style={styles.addText}>＋ Add sats</Text>
-          </Pressable>
+        <View style={styles.header}>
+          <Text style={styles.brand}>NutDrop</Text>
+          <Text style={type.caption}>{greeting()}</Text>
         </View>
 
-        <PrimaryButton
-          label="Send a Gift"
-          icon="🎁"
-          onPress={() => {
-            resetDraft();
-            router.push('/send/amount');
-          }}
-          disabled={spendable <= 0}
-          accessibilityHint={spendable <= 0 ? 'Add sats first' : undefined}
-          style={styles.cta}
-        />
+        <View style={styles.balanceBlock}>
+          <Text style={type.overline}>Available to gift</Text>
+          <View style={styles.balanceRow}>
+            <Text style={styles.balance} accessibilityLabel={`${formatSats(spendable)} sats available`}>
+              {balance ? formatSats(spendable) : '—'}
+            </Text>
+            <Text style={styles.unit}>sats</Text>
+          </View>
+          {balance && balance.reserved > 0 ? (
+            <Text style={type.caption}>{formatSats(balance.reserved)} sats waiting in unopened gifts</Text>
+          ) : null}
+        </View>
+
+        <View style={styles.actions}>
+          <PrimaryButton
+            label="Send a gift"
+            iconRight={ArrowUpRight}
+            onPress={() => {
+              resetDraft();
+              router.push('/send/amount');
+            }}
+            disabled={spendable <= 0}
+            style={styles.flex}
+          />
+          <PrimaryButton
+            label="Add"
+            icon={Plus}
+            variant="secondary"
+            onPress={() => router.push('/topup')}
+            style={styles.addBtn}
+          />
+        </View>
         {spendable <= 0 && balance ? (
-          <Text style={styles.hint}>Add some sats to your wallet to send your first gift.</Text>
+          <Text style={[type.caption, styles.hint]}>Add some sats first, then send your first gift.</Text>
         ) : null}
 
         {!backupAcknowledged ? (
-          <Pressable onPress={() => router.push('/backup')}>
-            <Notice tone="warning" title="Back up your wallet">
-              Save your recovery phrase so you never lose your sats. Tap to do it now.
-            </Notice>
+          <Pressable onPress={() => router.push('/backup')} style={styles.backup} accessibilityRole="button">
+            <ShieldCheck size={20} color={colors.ink} strokeWidth={1.8} />
+            <View style={styles.flex}>
+              <Text style={type.label}>Back up your wallet</Text>
+              <Text style={type.caption}>Save your recovery phrase so you never lose your sats.</Text>
+            </View>
+            <Text style={styles.link}>Back up</Text>
           </Pressable>
         ) : null}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.section}>Recent activity</Text>
-          {gifts.length > 3 ? (
-            <Pressable onPress={() => router.push('/gifts')}>
+          <Text style={styles.section}>Recent gifts</Text>
+          {gifts.length > recent.length ? (
+            <Pressable onPress={() => router.push('/gifts')} hitSlop={8}>
               <Text style={styles.link}>See all</Text>
             </Pressable>
           ) : null}
         </View>
-        {gifts.length === 0 ? (
+        {recent.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>💝</Text>
-            <Text style={styles.emptyText}>Gifts you send and receive will show up here.</Text>
+            <Text style={styles.emptyTitle}>Nothing here yet</Text>
+            <Text style={type.caption}>Gifts you send and receive will show up here.</Text>
           </View>
         ) : (
-          <View style={{ gap: space.sm }}>
-            {gifts.slice(0, 3).map((g) => (
+          <View>
+            {recent.map((g, i) => (
               <GiftListItem
                 key={g.id}
                 gift={g}
+                last={i === recent.length - 1}
                 onPress={g.direction === 'sent' ? () => router.push(`/sent/${g.id}`) : undefined}
               />
             ))}
@@ -105,34 +126,41 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.cream },
-  content: { padding: space.lg, gap: space.md, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  brand: { ...font.label, letterSpacing: 4, color: colors.goldDeep, textAlign: 'center' },
-  balanceCard: {
-    backgroundColor: colors.ink,
-    borderRadius: radius.xl,
-    padding: space.lg,
+  fill: { flex: 1, backgroundColor: colors.paper },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: space.lg, paddingBottom: space.xl, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md },
+  brand: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink },
+  balanceBlock: { paddingTop: space.lg, paddingBottom: space.lg, gap: 4 },
+  balanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  balance: { fontFamily: fonts.serif, fontSize: 72, lineHeight: 78, letterSpacing: -1.5, color: colors.ink },
+  unit: { fontFamily: fonts.sansSemibold, fontSize: 18, color: colors.ink2 },
+  actions: { flexDirection: 'row', gap: space.sm + 2 },
+  addBtn: { paddingHorizontal: space.lg },
+  hint: { marginTop: space.sm },
+  backup: {
+    flexDirection: 'row',
     alignItems: 'center',
-    ...shadow.card,
+    gap: space.md,
+    marginTop: space.lg,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
   },
-  balanceLabel: { ...font.label, color: '#CFE0D6' },
-  balance: { ...font.display, color: colors.white, marginTop: space.sm },
-  unit: { fontSize: 20, fontWeight: '700', color: '#CFE0D6' },
-  reserved: { ...font.small, color: '#CFE0D6', marginTop: 4 },
-  addPill: {
-    marginTop: space.md,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.pill,
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginTop: space.xl,
+    marginBottom: space.xs,
+    paddingBottom: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.ink,
   },
-  addText: { ...font.label, color: colors.white },
-  cta: { backgroundColor: colors.gold, minHeight: 64 },
-  hint: { ...font.small, color: colors.inkMuted, textAlign: 'center', marginTop: -space.sm },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.md },
-  section: { ...font.heading, color: colors.ink },
-  link: { ...font.label, color: colors.goldDeep },
-  empty: { alignItems: 'center', padding: space.xl, backgroundColor: colors.card, borderRadius: radius.lg },
-  emptyEmoji: { fontSize: 40 },
-  emptyText: { ...font.body, color: colors.inkSoft, textAlign: 'center', marginTop: space.sm },
+  section: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink },
+  link: { fontFamily: fonts.sansSemibold, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
+  empty: { paddingVertical: space.xl, gap: 4 },
+  emptyTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink },
 });

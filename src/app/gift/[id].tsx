@@ -2,10 +2,27 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import {
+  ArrowDownToLine,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Copy,
+  Heart,
+  Landmark,
+  MailOpen,
+  RefreshCw,
+  Smartphone,
+  Sparkles,
+  Unlink,
+  WalletCards,
+  WifiOff,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Confetti } from '../../components/Confetti';
-import { GiftCard } from '../../components/GiftCard';
+import { GiftCard, GiftNote } from '../../components/GiftCard';
 import { GiftEnvelope } from '../../components/GiftEnvelope';
 import { Notice } from '../../components/Notice';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -18,7 +35,7 @@ import { displayGiftAmount } from '../../core/gifts/gift-link-service';
 import { secureStorage } from '../../core/security/secure-storage';
 import { clearGiftFragment, useGiftLink } from '../../hooks/useGiftLink';
 import { useAppStore } from '../../state/app-store';
-import { colors, font, giftThemes, radius, space } from '../../theme';
+import { colors, fonts, giftThemes, radius, space, type } from '../../theme';
 import { formatSats } from '../../utils/amount';
 
 type Phase =
@@ -37,7 +54,12 @@ type Phase =
  * the link metadata.
  */
 export default function ClaimGift() {
-  const { id, devPhase } = useLocalSearchParams<{ id: string; devPhase?: Phase }>();
+  const { id, devPhase, devAutoOpen, devSlowMo } = useLocalSearchParams<{
+    id: string;
+    devPhase?: Phase;
+    devAutoOpen?: string;
+    devSlowMo?: string;
+  }>();
   const link = useGiftLink(id);
   const app = useAppStore();
   const [phase, setPhase] = useState<Phase>('closed');
@@ -73,21 +95,24 @@ export default function ClaimGift() {
 
   if (link.status === 'loading' || app.status === 'booting' || app.status === 'starting') {
     return (
-      <Screen scroll={false}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.ink} />
-        </View>
+      <Screen scroll={false} contentStyle={styles.centered}>
+        <ActivityIndicator color={colors.ink} />
       </Screen>
     );
   }
 
   if (link.status === 'invalid' || !info) {
     return (
-      <Screen footer={<PrimaryButton label="Go to NutDrop" variant="secondary" onPress={() => router.replace('/')} />}>
-        <View style={styles.center}>
-          <Text style={styles.bigEmoji}>🔍</Text>
-          <Text style={styles.title}>{friendlyMessage.invalid_token}</Text>
-          <Text style={styles.body}>
+      <Screen
+        contentStyle={styles.centered}
+        footer={<PrimaryButton label="Go to NutDrop" variant="ghost" onPress={() => router.replace('/')} />}
+      >
+        <View style={styles.errorBlock}>
+          <View style={styles.iconBadge}>
+            <Unlink size={26} color={colors.ink} strokeWidth={1.8} />
+          </View>
+          <Text style={[styles.heading, styles.centerText]}>{friendlyMessage.invalid_token}</Text>
+          <Text style={[type.body, styles.centerText]}>
             Ask the sender to share the full link again. Make sure nothing was cut off when copying.
           </Text>
         </View>
@@ -159,7 +184,7 @@ export default function ClaimGift() {
   };
 
   const sendThanks = async () => {
-    const text = `Thank you${presentation.senderName ? `, ${presentation.senderName}` : ''}! I just opened your NutDrop gift 🎁 It made my day. ❤️`;
+    const text = `Thank you${presentation.senderName ? `, ${presentation.senderName}` : ''}! I just opened your NutDrop gift. It made my day.`;
     try {
       if (Platform.OS === 'web') {
         const nav = globalThis.navigator as Navigator | undefined;
@@ -173,95 +198,110 @@ export default function ClaimGift() {
 
   // ---------- render ----------
 
+  const page = theme.page;
+  const cardEl = (
+    <GiftCard
+      theme={presentation.theme}
+      amount={info.amount}
+      senderName={presentation.senderName}
+      recipientName={presentation.recipientName}
+    />
+  );
+
   if (phase === 'closed') {
     return (
-      <Screen background={theme.background}>
-        <View style={styles.center}>
-          <Text style={[styles.brand, { color: theme.accent }]}>NUTDROP</Text>
-          <Text style={[styles.title, { color: theme.ink }]}>
-            {presentation.recipientName ? `${presentation.recipientName}, you have a gift!` : 'You have a gift!'}
+      <Screen background={page} contentStyle={styles.centered}>
+        <Animated.View
+          // Web: skip the entrance on first paint so the headline is never caught half-faded.
+          entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(500)}
+          style={styles.intro}
+        >
+          <Text style={[type.overline, { color: colors.ink2 }]}>
+            {presentation.senderName ? `A gift from ${presentation.senderName}` : 'You received a gift'}
           </Text>
-          <GiftEnvelope theme={presentation.theme} onOpened={() => setPhase('revealed')} />
-          <Text style={[styles.body, { color: theme.ink }]}>
-            {presentation.senderName ? `${presentation.senderName} thought of you.` : 'Someone thought of you.'}
+          <Text style={styles.closedTitle}>
+            {presentation.recipientName
+              ? `${presentation.recipientName}, something’s waiting for you.`
+              : 'Something’s waiting for you.'}
           </Text>
-        </View>
+        </Animated.View>
+        <GiftEnvelope
+          theme={presentation.theme}
+          onOpened={() => setPhase('revealed')}
+          autoOpenAfterMs={__DEV__ && devAutoOpen ? Number(devAutoOpen) : undefined}
+          slowMotion={__DEV__ && devSlowMo ? Number(devSlowMo) : undefined}
+        />
       </Screen>
     );
   }
 
   if (phase === 'success') {
     return (
-      <View style={{ flex: 1 }}>
+      <View style={styles.flex}>
         <Screen
-          background={theme.background}
+          background={page}
+          contentStyle={styles.centered}
           footer={
             <>
-              <PrimaryButton label="View my balance" onPress={() => router.replace('/home')} />
-              <PrimaryButton label="Send a thank you" variant="secondary" onPress={sendThanks} />
+              <PrimaryButton label="Say thank you" icon={Heart} onPress={sendThanks} />
+              <PrimaryButton label="Go to my wallet" variant="ghost" onPress={() => router.replace('/home')} />
             </>
           }
         >
-          <View style={styles.center}>
-            <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.bigEmoji}>
-              🎉
-            </Animated.Text>
-            <Animated.View entering={FadeInDown.delay(150)} style={{ alignItems: 'center' }}>
-              <Text style={[styles.kicker, { color: theme.accent }]}>YOU GOT THE GIFT!</Text>
-              <Text style={[styles.amount, { color: theme.ink }]}>+{formatSats(received || info.amount)} sats</Text>
-              {presentation.senderName ? (
-                <Text style={[styles.body, { color: theme.ink }]}>From {presentation.senderName}</Text>
-              ) : null}
-              <Text style={[styles.body, { color: theme.ink }]}>Your gift has been added to your wallet.</Text>
+          <View style={styles.successBlock}>
+            <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.successIcon}>
+              <Check size={30} color={colors.paper} strokeWidth={2.6} />
             </Animated.View>
-            {!secureStorage.isHardwareBacked ? (
-              <View style={{ marginTop: space.lg, width: '100%' }}>
-                <Notice tone="warning" title="Keep it safe">
-                  This wallet lives in your browser. Save your recovery phrase so you don’t lose your sats.
-                </Notice>
-                <PrimaryButton
-                  label="Save recovery phrase"
-                  variant="secondary"
-                  onPress={() => router.push('/backup')}
-                  style={{ marginTop: space.sm }}
-                />
+            <Animated.View entering={FadeInDown.delay(150).duration(400)} style={styles.successCopy}>
+              <Text style={type.overline}>Received</Text>
+              <View style={styles.amountRow}>
+                <Text style={styles.successAmount}>+{formatSats(received || info.amount)}</Text>
+                <Text style={styles.successUnit}>sats</Text>
               </View>
-            ) : null}
+              <Text style={[type.body, styles.centerText]}>
+                {presentation.senderName
+                  ? `${presentation.senderName}’s gift is now in your wallet.`
+                  : 'Your gift is now in your wallet.'}
+              </Text>
+            </Animated.View>
           </View>
+          {!secureStorage.isHardwareBacked ? (
+            <Notice tone="warning" title="Keep it safe">
+              This wallet lives in your browser. Save your recovery phrase so you don’t lose your sats.
+            </Notice>
+          ) : null}
         </Screen>
         <Confetti colors={theme.confetti} />
       </View>
     );
   }
 
-  const card = (
-    <Animated.View entering={ZoomIn.springify().damping(14).stiffness(140)}>
-      <GiftCard
-        theme={presentation.theme}
-        amount={info.amount}
-        senderName={presentation.senderName}
-        recipientName={presentation.recipientName}
-        message={presentation.message}
-      />
-    </Animated.View>
-  );
-
   if (phase === 'revealed') {
     return (
       <Screen
-        background={theme.background}
+        background={page}
         contentStyle={styles.centered}
         footer={
           alreadyMine ? (
-            <PrimaryButton label="View my balance" onPress={() => router.replace('/home')} />
+            <PrimaryButton label="Go to my wallet" onPress={() => router.replace('/home')} />
           ) : (
-            <PrimaryButton label="Claim gift" icon="🎁" onPress={onClaimPressed} />
+            <>
+              <PrimaryButton
+                label={`Claim ${formatSats(info.amount)} sats`}
+                icon={ArrowDownToLine}
+                onPress={onClaimPressed}
+              />
+              <Text style={[type.caption, styles.centerText]}>Free to claim. No sign-up.</Text>
+            </>
           )
         }
       >
-        {card}
+        <Animated.View entering={ZoomIn.springify().damping(15).stiffness(130)}>{cardEl}</Animated.View>
+        <Animated.View entering={FadeInDown.delay(250).duration(400)}>
+          <GiftNote message={presentation.message} senderName={presentation.senderName} style={styles.note} />
+        </Animated.View>
         {alreadyMine ? (
-          <View style={{ marginTop: space.md }}>
+          <View style={styles.noteGap}>
             <Notice tone="success">You already claimed this gift. It’s in your wallet.</Notice>
           </View>
         ) : null}
@@ -269,62 +309,31 @@ export default function ClaimGift() {
     );
   }
 
-  if (phase === 'choose' && Platform.OS === 'web') {
-    // Milestone 1: no wallet in the browser. Hand off to the app or another Cashu wallet.
+  if (phase === 'choose') {
+    const web = Platform.OS === 'web';
     const appUrl = `nutdrop://gift/${id}${globalThis.location?.hash ?? ''}`;
     return (
-      <Screen
-        footer={
-          <>
-            <PrimaryButton label="Open in NutDrop" onPress={() => globalThis.location.assign(appUrl)} />
-            <PrimaryButton label="I have a Cashu wallet" variant="secondary" onPress={() => setPhase('external')} />
-          </>
-        }
-      >
-        <GiftCard
-          theme={presentation.theme}
-          amount={info.amount}
-          senderName={presentation.senderName}
-          recipientName={presentation.recipientName}
-          compact
-        />
-        <Text style={styles.title}>Claim your {formatSats(info.amount)} sats</Text>
-        <View style={styles.optionBox}>
-          <Text style={styles.optionTitle}>📱 Open in NutDrop</Text>
-          <Text style={styles.optionBody}>
-            Adds the gift to your NutDrop wallet. No app yet? Install NutDrop, then open this link again.
-          </Text>
-        </View>
-        <View style={styles.optionBox}>
-          <Text style={styles.optionTitle}>🥜 Use another Cashu wallet</Text>
-          <Text style={styles.optionBody}>Already use a Cashu ecash wallet? Copy the gift into it instead.</Text>
-        </View>
-      </Screen>
-    );
-  }
-
-  if (phase === 'choose') {
-    return (
-      <Screen
-        footer={
-          <>
-            <PrimaryButton label="Claim with NutDrop" onPress={claimWithNewWallet} />
-            <PrimaryButton label="I have a Cashu wallet" variant="secondary" onPress={() => setPhase('external')} />
-          </>
-        }
-      >
-        <Text style={styles.title}>Where should we put your {formatSats(info.amount)} sats?</Text>
-        <Text style={styles.body}>
-          NutDrop will create a free wallet for you right here. No sign-up, no email. It takes a second.
+      <Screen background={page}>
+        <View style={styles.chooseCard}>{cardEl}</View>
+        <Text style={styles.heading}>Where should it go?</Text>
+        <Text style={[type.body, styles.lead]}>
+          {web
+            ? 'Open the gift in the NutDrop app, or move it into a Cashu wallet you already use.'
+            : 'We’ll set up a free wallet on this phone. No sign-up, no email.'}
         </Text>
-        <View style={styles.optionBox}>
-          <Text style={styles.optionTitle}>✨ Claim with NutDrop</Text>
-          <Text style={styles.optionBody}>Easiest. We create a wallet on this device and add your gift to it.</Text>
-        </View>
-        <View style={styles.optionBox}>
-          <Text style={styles.optionTitle}>🥜 Use another Cashu wallet</Text>
-          <Text style={styles.optionBody}>Already use a Cashu ecash wallet? Copy the gift into it instead.</Text>
-        </View>
+        <OptionRow
+          icon={web ? Smartphone : Sparkles}
+          title={web ? 'Open in NutDrop' : 'Claim with NutDrop'}
+          body={web ? 'Install the app, then open this link again.' : 'Easiest. Takes a second.'}
+          onPress={web ? () => globalThis.location.assign(appUrl) : claimWithNewWallet}
+          primary
+        />
+        <OptionRow
+          icon={WalletCards}
+          title="I have a Cashu wallet"
+          body="Copy the gift into the wallet you already use."
+          onPress={() => setPhase('external')}
+        />
       </Screen>
     );
   }
@@ -335,7 +344,8 @@ export default function ClaimGift() {
         footer={
           <>
             <PrimaryButton
-              label={copied ? 'Copied! Paste it in your wallet' : 'Copy gift token'}
+              label={copied ? 'Copied — paste it in your wallet' : 'Copy gift token'}
+              icon={copied ? Check : Copy}
               onPress={async () => {
                 await Clipboard.setStringAsync(token);
                 setCopied(true);
@@ -345,21 +355,25 @@ export default function ClaimGift() {
           </>
         }
       >
-        <Text style={styles.title}>Receive in your Cashu wallet</Text>
-        <Text style={styles.body}>
-          Copy the gift token and paste it into your wallet’s “Receive ecash” screen. The sender included a little extra
-          to cover the mint’s claim fee.
-        </Text>
-        <View style={styles.tech}>
-          <Text style={styles.techLabel}>Mint</Text>
-          <Text style={styles.techValue} selectable>
-            {info.mintUrl}
-          </Text>
-          <Text style={styles.techLabel}>Amount</Text>
-          <Text style={styles.techValue}>{formatSats(info.amount)} sats</Text>
+        <Text style={styles.heading}>Move it to your Cashu wallet</Text>
+        <View style={styles.steps}>
+          {[
+            'Copy the gift token below.',
+            'Open your Cashu wallet and choose Receive.',
+            'Paste the token and confirm.',
+          ].map((s, i) => (
+            <View key={i} style={styles.step}>
+              <Text style={styles.stepNum}>{i + 1}</Text>
+              <Text style={[type.body, styles.flex]}>{s}</Text>
+            </View>
+          ))}
         </View>
-        <Notice tone="warning" title="This token is cash">
-          Anyone who gets the token can spend it. Paste it straight into your wallet and don’t share it.
+        <View style={styles.panel}>
+          <Detail label="Amount" value={`${formatSats(info.amount)} sats`} />
+          <Detail label="Issued by" value={info.mintUrl.replace(/^https?:\/\//, '')} />
+        </View>
+        <Notice tone="warning" title="The token is cash">
+          Anyone who gets it can spend it. Paste it straight into your wallet and don’t share it.
         </Notice>
       </Screen>
     );
@@ -370,36 +384,33 @@ export default function ClaimGift() {
       <Screen
         footer={
           <>
-            <PrimaryButton label="Trust this mint and claim" onPress={trustAndClaim} />
+            <PrimaryButton label="Accept and claim" icon={Check} onPress={trustAndClaim} />
             <PrimaryButton label="Not now" variant="ghost" onPress={() => setPhase('revealed')} />
           </>
         }
       >
-        <Text style={styles.title}>One quick check</Text>
-        <Text style={styles.body}>{friendlyMessage.untrusted_mint}</Text>
-        <View style={styles.tech}>
-          <Text style={styles.techLabel}>Gift provider (mint)</Text>
-          <Text style={styles.techValue} selectable>
-            {info.mintUrl}
-          </Text>
+        <View style={styles.iconBadge}>
+          <Landmark size={24} color={colors.ink} strokeWidth={1.8} />
         </View>
-        <Notice tone="info">
-          A mint is the service that issues this digital cash. Your sats are only as reliable as the mint that issued
-          them. Only continue if you trust the sender.
-        </Notice>
+        <Text style={styles.heading}>Accept this gift provider?</Text>
+        <Text style={[type.body, styles.lead]}>
+          This gift was issued by a mint you haven’t used before. A mint is the service behind this digital cash, so
+          only continue if you trust the sender.
+        </Text>
+        <View style={styles.panel}>
+          <Detail label="Mint" value={info.mintUrl.replace(/^https?:\/\//, '')} />
+        </View>
       </Screen>
     );
   }
 
   if (phase === 'claiming') {
     return (
-      <Screen background={theme.background} scroll={false}>
-        <View style={styles.center}>
-          {card}
-          <View style={styles.claimingRow}>
-            <ActivityIndicator color={theme.ink} />
-            <Text style={[styles.body, { color: theme.ink, marginTop: 0 }]}>Adding your gift to your wallet…</Text>
-          </View>
+      <Screen background={page} scroll={false} contentStyle={styles.centered}>
+        {cardEl}
+        <View style={styles.claimingRow}>
+          <ActivityIndicator color={colors.ink} />
+          <Text style={type.label}>Adding it to your wallet…</Text>
         </View>
       </Screen>
     );
@@ -408,21 +419,25 @@ export default function ClaimGift() {
   // error
   const kind = errorKind ?? 'unknown';
   const retryable = kind === 'network' || kind === 'mint_unavailable' || kind === 'unknown';
+  const ErrorIcon = kind === 'already_spent' ? MailOpen : kind === 'network' ? WifiOff : CircleAlert;
   return (
     <Screen
+      contentStyle={styles.centered}
       footer={
         <>
-          {retryable ? <PrimaryButton label="Try again" onPress={runClaim} /> : null}
-          <PrimaryButton label="Go to NutDrop" variant="secondary" onPress={() => router.replace('/')} />
+          {retryable ? <PrimaryButton label="Try again" icon={RefreshCw} onPress={runClaim} /> : null}
+          <PrimaryButton label="Go to NutDrop" variant="ghost" onPress={() => router.replace('/')} />
         </>
       }
     >
-      <View style={styles.center}>
-        <Text style={styles.bigEmoji}>{kind === 'already_spent' ? '📭' : '😕'}</Text>
-        <Text style={styles.title}>{friendlyMessage[kind]}</Text>
+      <View style={styles.errorBlock}>
+        <View style={styles.iconBadge}>
+          <ErrorIcon size={26} color={colors.ink} strokeWidth={1.8} />
+        </View>
+        <Text style={[styles.heading, styles.centerText]}>{friendlyMessage[kind]}</Text>
         {kind === 'already_spent' ? (
-          <Text style={styles.body}>
-            Someone already opened this gift. If that wasn’t you, ask the sender to check.
+          <Text style={[type.body, styles.centerText]}>
+            Someone already opened this gift. If that wasn’t you, let the sender know.
           </Text>
         ) : null}
       </View>
@@ -430,20 +445,128 @@ export default function ClaimGift() {
   );
 }
 
+function OptionRow({
+  icon: Icon,
+  title,
+  body,
+  onPress,
+  primary,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  onPress: () => void;
+  primary?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.option, primary && styles.optionPrimary, pressed && styles.optionPressed]}
+    >
+      <View style={[styles.optionIcon, primary && styles.optionIconPrimary]}>
+        <Icon size={20} color={primary ? colors.paper : colors.ink} strokeWidth={1.8} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={type.label}>{title}</Text>
+        <Text style={type.caption}>{body}</Text>
+      </View>
+      <ChevronRight size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.detail}>
+      <Text style={type.caption}>{label}</Text>
+      <Text style={styles.detailValue} selectable>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   centered: { justifyContent: 'center' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
-  brand: { ...font.label, letterSpacing: 4 },
-  title: { ...font.title, color: colors.ink, textAlign: 'center', marginTop: space.sm },
-  body: { ...font.body, color: colors.inkSoft, textAlign: 'center', marginTop: space.sm },
-  kicker: { ...font.label, letterSpacing: 2 },
-  amount: { ...font.display, marginTop: space.sm },
-  bigEmoji: { fontSize: 80 },
-  optionBox: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, marginTop: space.md, gap: 4 },
-  optionTitle: { ...font.heading, color: colors.ink },
-  optionBody: { ...font.body, color: colors.inkSoft },
-  tech: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, marginVertical: space.md, gap: 4 },
-  techLabel: { ...font.small, color: colors.inkMuted },
-  techValue: { ...font.body, color: colors.ink, marginBottom: space.sm },
-  claimingRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center', marginTop: space.lg },
+  centerText: { textAlign: 'center' },
+  intro: { gap: space.sm, marginBottom: space.xl },
+  closedTitle: { ...type.display, fontSize: 40, lineHeight: 44 },
+  note: { marginTop: space.md },
+  noteGap: { marginTop: space.md },
+  successBlock: { alignItems: 'center', gap: space.lg },
+  successIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.positive,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successCopy: { alignItems: 'center', gap: space.xs },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  successAmount: { fontFamily: fonts.serif, fontSize: 72, lineHeight: 78, letterSpacing: -1.5, color: colors.ink },
+  successUnit: { fontFamily: fonts.sansSemibold, fontSize: 18, color: colors.ink2 },
+  chooseCard: { width: '62%', alignSelf: 'center', marginBottom: space.xl, transform: [{ rotate: '-3deg' }] },
+  heading: { ...type.title, fontSize: 30, lineHeight: 34, marginBottom: space.sm },
+  lead: { marginBottom: space.lg },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginBottom: space.sm,
+  },
+  optionPrimary: { borderColor: colors.ink },
+  optionPressed: { backgroundColor: colors.sunk },
+  optionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.sunk,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionIconPrimary: { backgroundColor: colors.ink },
+  steps: { gap: space.md, marginVertical: space.lg },
+  step: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  stepNum: {
+    fontFamily: fonts.serif,
+    fontSize: 22,
+    lineHeight: 24,
+    color: colors.ink,
+    width: 22,
+  },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    paddingHorizontal: space.md,
+    marginBottom: space.md,
+  },
+  detail: { paddingVertical: 12, gap: 2 },
+  detailValue: { ...type.bodyStrong },
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.sunk,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.lg,
+  },
+  errorBlock: { alignItems: 'center' },
+  claimingRow: {
+    flexDirection: 'row',
+    gap: space.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: space.xl,
+  },
 });

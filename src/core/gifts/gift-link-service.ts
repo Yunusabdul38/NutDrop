@@ -83,6 +83,6 @@ export function parseGiftUrl(url: string): ({ giftId: string } & GiftLinkPayload
 }
 
 export function buildShareMessage(url: string, recipientName?: string): string {
-  const greeting = recipientName ? `🎁 ${recipientName}, someone has sent you a gift!` : '🎁 Someone has sent you a gift!';
-  return `${greeting}\n\nYou have a special surprise waiting for you.\n\nOpen your gift:\n${url}\n\nEnjoy! ❤️`;
+  const greeting = recipientName ? `${recipientName}, you’ve been sent a gift.` : 'You’ve been sent a gift.';
+  return `${greeting}\n\nOpen it here:\n${url}\n\nThis link is the gift itself, so keep it to yourself.`;
 }

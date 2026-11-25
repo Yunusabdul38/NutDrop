@@ -122,7 +122,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
           theme: 'birthday',
           senderName: 'Yunus',
           recipientName: 'Musa',
-          message: 'Happy birthday! 🎂',
+          message: 'Happy birthday!',
         }),
       ({ gift }) => `gift ${gift.id.slice(0, 6)}…, status ${gift.status}`,
     );
@@ -179,7 +179,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       const linkId = `inc${Date.now().toString(36)}`;
       return buildGiftUrl(linkId, {
         token: other!.wallet.encodeToken(token),
-        presentation: { theme: 'thank_you', senderName: 'Aisha', message: 'Thank you! 💐' },
+        presentation: { theme: 'thank_you', senderName: 'Aisha', message: 'Thank you!' },
         giftAmount: GIFT,
       });
     });
@@ -192,29 +192,37 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       expectEq('balance delta', (await balance()) - b0, GIFT);
       expectEq('local row', (await claimService.getLocalClaim(link.giftId))?.status, 'claimed');
     });
-    await step('Re-opening the same link cannot claim twice', async () => {
-      const link = parseGiftUrl(incoming)!;
-      try {
-        const prep = await claimService.prepareClaim(link.token);
-        await claimService.claimGift(link.giftId, prep, link.presentation);
-      } catch (err) {
-        if (err instanceof NutDropError && err.kind === 'already_spent') return err.message;
-        throw err;
-      }
-      throw new Error('second claim succeeded');
-    }, (m) => m);
+    await step(
+      'Re-opening the same link cannot claim twice',
+      async () => {
+        const link = parseGiftUrl(incoming)!;
+        try {
+          const prep = await claimService.prepareClaim(link.token);
+          await claimService.claimGift(link.giftId, prep, link.presentation);
+        } catch (err) {
+          if (err instanceof NutDropError && err.kind === 'already_spent') return err.message;
+          throw err;
+        }
+        throw new Error('second claim succeeded');
+      },
+      (m) => m,
+    );
 
     // 7. Take back an unclaimed gift
-    await step('Take back an unclaimed gift', async () => {
-      const p = await sendService.prepare(mintUrl, 10);
-      const { gift } = await giftService.createGift(p, { theme: 'surprise' });
-      const b0 = await balance();
-      await giftService.reclaimGift(gift);
-      expectEq('status', (await giftRepository.get(gift.id))?.status, 'reclaimed');
-      const regained = (await balance()) - b0;
-      if (regained < 10) throw new Error(`only regained ${regained}`);
-      return regained;
-    }, (r) => `regained ${r} sats (token value minus reclaim fee)`);
+    await step(
+      'Take back an unclaimed gift',
+      async () => {
+        const p = await sendService.prepare(mintUrl, 10);
+        const { gift } = await giftService.createGift(p, { theme: 'surprise' });
+        const b0 = await balance();
+        await giftService.reclaimGift(gift);
+        expectEq('status', (await giftRepository.get(gift.id))?.status, 'reclaimed');
+        const regained = (await balance()) - b0;
+        if (regained < 10) throw new Error(`only regained ${regained}`);
+        return regained;
+      },
+      (r) => `regained ${r} sats (token value minus reclaim fee)`,
+    );
 
     // 8. Cancel before confirming releases the reservation
     await step('Backing out of confirm releases reserved sats', async () => {
@@ -224,13 +232,17 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       expectEq('balance', await balance(), b0);
     });
 
-    await step('Gift history lists sent + received', async () => {
-      await useAppStore.getState().refreshGifts();
-      const gifts = useAppStore.getState().gifts;
-      if (!gifts.some((g) => g.direction === 'sent') || !gifts.some((g) => g.direction === 'received'))
-        throw new Error('history missing a direction');
-      return gifts.length;
-    }, (n) => `${n} gifts`);
+    await step(
+      'Gift history lists sent + received',
+      async () => {
+        await useAppStore.getState().refreshGifts();
+        const gifts = useAppStore.getState().gifts;
+        if (!gifts.some((g) => g.direction === 'sent') || !gifts.some((g) => g.direction === 'received'))
+          throw new Error('history missing a direction');
+        return gifts.length;
+      },
+      (n) => `${n} gifts`,
+    );
 
     report({ step: 'APP FLOW: ALL CHECKS PASSED', status: 'ok' });
     return true;

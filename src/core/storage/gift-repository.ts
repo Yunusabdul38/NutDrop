@@ -115,10 +115,9 @@ export const giftRepository: GiftRepository = {
 
   async list(direction) {
     const rows = direction
-      ? await requireDb().getAllAsync<GiftRow>(
-          'SELECT * FROM gifts WHERE direction = ? ORDER BY created_at DESC',
-          [direction],
-        )
+      ? await requireDb().getAllAsync<GiftRow>('SELECT * FROM gifts WHERE direction = ? ORDER BY created_at DESC', [
+          direction,
+        ])
       : await requireDb().getAllAsync<GiftRow>('SELECT * FROM gifts ORDER BY created_at DESC');
     return rows.map(rowToGift);
   },

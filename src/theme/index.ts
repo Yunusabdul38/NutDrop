@@ -1,97 +1,131 @@
+import type { TextStyle } from 'react-native';
 import type { GiftTheme } from '../types/gift';
 
+/**
+ * NutDrop design tokens: "editorial gift".
+ * Warm paper, near-black ink, a serif for money and headlines, one rich
+ * colour per gift design. No emoji anywhere in the UI.
+ */
 export const colors = {
-  cream: '#FBF5EC',
-  creamDeep: '#F3E8D6',
-  card: '#FFFDF9',
-  ink: '#1F3A2E', // forest green, primary text
-  inkSoft: '#4F6A5D',
-  inkMuted: '#86978E',
-  gold: '#E8A13A',
-  goldDeep: '#C9821F',
-  coral: '#E86F51',
-  line: '#E7DCC9',
-  success: '#2F8F5B',
-  successBg: '#E3F3E9',
-  warning: '#B7791F',
-  warningBg: '#FCF1DC',
-  danger: '#C0392B',
-  dangerBg: '#FBE6E3',
+  paper: '#F5F1EA', // app background
+  surface: '#FFFDF9', // cards, inputs
+  sunk: '#ECE6DB', // pressed / secondary fills
+  ink: '#16130F', // primary text, primary buttons
+  ink2: '#4A443C', // secondary text
+  muted: '#8C847A', // tertiary text, placeholders
+  line: '#E2DACB', // hairlines
+  lineStrong: '#CBBFAC',
+  positive: '#2F7A4D',
+  positiveBg: '#E3EFE6',
+  warn: '#9A6210',
+  warnBg: '#F5EAD3',
+  danger: '#B42318',
+  dangerBg: '#F8E3E0',
   white: '#FFFFFF',
 } as const;
 
-export const radius = { sm: 10, md: 16, lg: 24, xl: 32, pill: 999 } as const;
+export const fonts = {
+  serif: 'InstrumentSerif_400Regular',
+  serifItalic: 'InstrumentSerif_400Regular_Italic',
+  sans: 'Manrope_500Medium',
+  sansRegular: 'Manrope_400Regular',
+  sansSemibold: 'Manrope_600SemiBold',
+  sansBold: 'Manrope_700Bold',
+} as const;
+
+export const radius = { xs: 8, sm: 12, md: 16, lg: 22, xl: 28, pill: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
-export const font = {
-  display: { fontSize: 40, fontWeight: '800' as const, letterSpacing: -1 },
-  title: { fontSize: 28, fontWeight: '800' as const, letterSpacing: -0.5 },
-  heading: { fontSize: 20, fontWeight: '700' as const },
-  body: { fontSize: 16, fontWeight: '400' as const, lineHeight: 23 },
-  label: { fontSize: 14, fontWeight: '600' as const },
-  small: { fontSize: 13, fontWeight: '500' as const },
-} as const;
+/** Type scale. Never set fontWeight with custom fonts: pick the family instead. */
+export const type = {
+  display: { fontFamily: fonts.serif, fontSize: 48, lineHeight: 52, letterSpacing: -0.5, color: colors.ink },
+  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, letterSpacing: -0.3, color: colors.ink },
+  heading: { fontFamily: fonts.sansSemibold, fontSize: 17, lineHeight: 22, color: colors.ink },
+  body: { fontFamily: fonts.sansRegular, fontSize: 15.5, lineHeight: 23, color: colors.ink2 },
+  bodyStrong: { fontFamily: fonts.sansSemibold, fontSize: 15.5, lineHeight: 23, color: colors.ink },
+  label: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  caption: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.muted },
+  overline: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    color: colors.muted,
+  },
+} satisfies Record<string, TextStyle>;
 
 export const shadow = {
   card: {
-    shadowColor: '#5B4325',
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    shadowColor: '#2A1E0E',
+    shadowOpacity: 0.14,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 6,
+  },
+  soft: {
+    shadowColor: '#2A1E0E',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
 } as const;
 
 export interface GiftThemeStyle {
   label: string;
-  emoji: string;
   tagline: string;
+  /** Card face */
   background: string;
-  accent: string;
-  ribbon: string;
+  /** Text on the card */
   ink: string;
+  /** Pattern colours */
+  accent: string;
+  accent2: string;
+  /** Page tint behind the card on the claim screen */
+  page: string;
   confetti: string[];
 }
 
 export const giftThemes: Record<GiftTheme, GiftThemeStyle> = {
   birthday: {
     label: 'Birthday',
-    emoji: '🎂',
     tagline: 'Make their day',
-    background: '#FDE3DC',
-    accent: '#E86F51',
-    ribbon: '#F4B942',
-    ink: '#5A2316',
-    confetti: ['#E86F51', '#F4B942', '#7FC8A9', '#FFFFFF'],
+    background: '#D9482B',
+    ink: '#FFF4E8',
+    accent: '#F6C546',
+    accent2: '#FFD9C9',
+    page: '#F4E4DC',
+    confetti: ['#D9482B', '#F6C546', '#16130F', '#FFD9C9'],
   },
   thank_you: {
-    label: 'Thank You',
-    emoji: '💐',
+    label: 'Thank you',
     tagline: 'Say it with sats',
-    background: '#E1EFE5',
-    accent: '#2F8F5B',
-    ribbon: '#E8A13A',
-    ink: '#163828',
-    confetti: ['#2F8F5B', '#E8A13A', '#F7D6E0', '#FFFFFF'],
+    background: '#1F4A38',
+    ink: '#F3EEDF',
+    accent: '#A9C79A',
+    accent2: '#E6D49F',
+    page: '#E3EBE3',
+    confetti: ['#1F4A38', '#A9C79A', '#E6D49F', '#16130F'],
   },
   celebration: {
     label: 'Celebration',
-    emoji: '🎉',
-    tagline: 'Pop the confetti',
-    background: '#EDE4FB',
-    accent: '#7650D8',
-    ribbon: '#F4B942',
-    ink: '#2D1A5C',
-    confetti: ['#7650D8', '#F4B942', '#E86F51', '#FFFFFF'],
+    tagline: 'Raise a glass',
+    background: '#1B2140',
+    ink: '#F5EEDC',
+    accent: '#E2B94B',
+    accent2: '#8E9BD6',
+    page: '#E5E6EE',
+    confetti: ['#1B2140', '#E2B94B', '#8E9BD6', '#F5EEDC'],
   },
   surprise: {
-    label: 'Surprise',
-    emoji: '🎁',
-    tagline: 'Just because',
-    background: '#DDF0F2',
-    accent: '#14808C',
-    ribbon: '#E86F51',
-    ink: '#0D3B40',
-    confetti: ['#14808C', '#E86F51', '#F4B942', '#FFFFFF'],
+    label: 'Just because',
+    tagline: 'No reason needed',
+    background: '#E1A230',
+    ink: '#1E1608',
+    accent: '#1E1608',
+    accent2: '#FFF1D2',
+    page: '#F4EAD5',
+    confetti: ['#E1A230', '#1E1608', '#FFF1D2', '#D9482B'],
   },
 };

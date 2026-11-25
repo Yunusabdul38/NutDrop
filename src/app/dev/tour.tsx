@@ -19,7 +19,7 @@ export default function Tour() {
   }, []);
   if (!__DEV__) return <Redirect href="/" />;
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper }}>
       <ActivityIndicator color={colors.ink} />
     </View>
   );

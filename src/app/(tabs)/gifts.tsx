@@ -4,9 +4,14 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftListItem } from '../../components/GiftListItem';
 import { useAppStore } from '../../state/app-store';
-import { colors, font, radius, space } from '../../theme';
+import { colors, fonts, space, type } from '../../theme';
 
 type Filter = 'all' | 'sent' | 'received';
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'sent', label: 'Sent' },
+  { key: 'received', label: 'Received' },
+];
 
 export default function Gifts() {
   const { gifts, refreshGifts } = useAppStore();
@@ -18,43 +23,51 @@ export default function Gifts() {
     }, [refreshGifts]),
   );
 
-  const visible = useMemo(() => (filter === 'all' ? gifts : gifts.filter((g) => g.direction === filter)), [gifts, filter]);
+  const visible = useMemo(
+    () => (filter === 'all' ? gifts : gifts.filter((g) => g.direction === filter)),
+    [gifts, filter],
+  );
 
   return (
     <SafeAreaView style={styles.fill} edges={['top']}>
       <View style={styles.column}>
-        <Text style={styles.title}>My Gifts</Text>
+        <Text style={styles.title}>Gifts</Text>
         <View style={styles.tabs} accessibilityRole="tablist">
-          {(['all', 'sent', 'received'] as Filter[]).map((f) => (
-            <Pressable
-              key={f}
-              onPress={() => setFilter(f)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: filter === f }}
-              style={[styles.tab, filter === f && styles.tabActive]}
-            >
-              <Text style={[styles.tabText, filter === f && styles.tabTextActive]}>
-                {f === 'all' ? 'All' : f === 'sent' ? 'Sent' : 'Received'}
-              </Text>
-            </Pressable>
-          ))}
+          {FILTERS.map(({ key, label }) => {
+            const active = filter === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => setFilter(key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={[styles.tab, active && styles.tabActive]}
+                hitSlop={6}
+              >
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
         <FlatList
           data={visible}
           keyExtractor={(g) => g.id}
-          contentContainerStyle={{ gap: space.sm, paddingBottom: space.xl }}
+          contentContainerStyle={{ paddingBottom: space.xl }}
           onRefresh={refreshGifts}
           refreshing={false}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <GiftListItem
               gift={item}
+              last={index === visible.length - 1}
               onPress={item.direction === 'sent' ? () => router.push(`/sent/${item.id}`) : undefined}
             />
           )}
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Text style={{ fontSize: 40 }}>📭</Text>
-              <Text style={styles.emptyText}>No gifts here yet.</Text>
+              <Text style={styles.emptyTitle}>No gifts here yet</Text>
+              <Text style={type.caption}>
+                {filter === 'received' ? 'Gifts you open will appear here.' : 'Gifts you send will appear here.'}
+              </Text>
             </View>
           }
         />
@@ -64,14 +77,20 @@ export default function Gifts() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.cream },
+  fill: { flex: 1, backgroundColor: colors.paper },
   column: { flex: 1, paddingHorizontal: space.lg, width: '100%', maxWidth: 520, alignSelf: 'center' },
-  title: { ...font.title, color: colors.ink, marginTop: space.md, marginBottom: space.md },
-  tabs: { flexDirection: 'row', backgroundColor: colors.creamDeep, borderRadius: radius.pill, padding: 4, marginBottom: space.md },
-  tab: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center' },
-  tabActive: { backgroundColor: colors.card },
-  tabText: { ...font.label, color: colors.inkMuted },
+  title: { ...type.title, fontSize: 40, lineHeight: 46, marginTop: space.md, marginBottom: space.md },
+  tabs: {
+    flexDirection: 'row',
+    gap: space.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    marginBottom: space.xs,
+  },
+  tab: { paddingBottom: 10, marginBottom: -1, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabActive: { borderBottomColor: colors.ink },
+  tabText: { fontFamily: fonts.sansSemibold, fontSize: 15, color: colors.muted },
   tabTextActive: { color: colors.ink },
-  empty: { alignItems: 'center', padding: space.xl },
-  emptyText: { ...font.body, color: colors.inkSoft, marginTop: space.sm },
+  empty: { paddingVertical: space.xxl, gap: 4 },
+  emptyTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink },
 });

@@ -1,96 +1,141 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { ArrowRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { GiftCard } from '../../components/GiftCard';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
+import { StepHeader } from '../../components/StepHeader';
 import { textLength } from '../../core/gifts/gift-validation';
 import { useDraftStore } from '../../state/draft-store';
-import { colors, font, radius, space } from '../../theme';
+import { colors, fonts, radius, space, type } from '../../theme';
 import { MESSAGE_MAX_LENGTH, NAME_MAX_LENGTH } from '../../types/gift';
 
 const SUGGESTIONS: Record<string, string> = {
-  birthday: 'Happy birthday! Hope this brings a smile to your face. 🎂',
-  thank_you: 'Thank you so much — this is just a little something from me. 💛',
-  celebration: 'Congratulations! You earned this. 🎉',
-  surprise: 'Just because you’re awesome. ✨',
+  birthday: 'Happy birthday! Hope this brings a smile to your face.',
+  thank_you: 'Thank you so much — this is just a little something from me.',
+  celebration: 'Congratulations! You earned this.',
+  surprise: 'Just because you’re wonderful.',
 };
 
+function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  multiline,
+  maxLength,
+  counter,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  placeholder: string;
+  multiline?: boolean;
+  maxLength?: number;
+  counter?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.field}>
+      <View style={styles.labelRow}>
+        <Text style={type.overline}>{label}</Text>
+        {counter ? <Text style={type.caption}>{counter}</Text> : null}
+      </View>
+      <TextInput
+        style={[styles.input, multiline && styles.multiline, focused && styles.inputFocused]}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.muted}
+        multiline={multiline}
+        maxLength={maxLength}
+        autoCapitalize={multiline ? 'sentences' : 'words'}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
 export default function Personalize() {
-  const { recipientName, senderName, message, theme, set } = useDraftStore();
+  const { recipientName, senderName, message, theme, amount, set } = useDraftStore();
   const messageLen = textLength(message);
+  const tooLong = messageLen > MESSAGE_MAX_LENGTH;
 
   return (
     <Screen
+      edges={['bottom']}
       footer={
-        <PrimaryButton label="Preview gift" onPress={() => router.push('/send/preview')} disabled={messageLen > MESSAGE_MAX_LENGTH} />
+        <PrimaryButton
+          label="Preview gift"
+          iconRight={ArrowRight}
+          onPress={() => router.push('/send/preview')}
+          disabled={tooLong}
+        />
       }
     >
-      <Text style={styles.title}>Make it personal</Text>
+      <StepHeader step={3} title="Make it personal" />
 
-      <Text style={styles.label}>Who is this gift for?</Text>
-      <TextInput
-        style={styles.input}
+      <View style={styles.preview}>
+        <GiftCard theme={theme} amount={amount} recipientName={recipientName.trim() || undefined} />
+      </View>
+
+      <Field
+        label="To"
         value={recipientName}
         onChangeText={(v) => set({ recipientName: v })}
-        placeholder="Recipient name (optional)"
-        placeholderTextColor={colors.inkMuted}
+        placeholder="Their name (optional)"
         maxLength={NAME_MAX_LENGTH}
-        autoCapitalize="words"
-        accessibilityLabel="Recipient name"
       />
-
-      <Text style={styles.label}>Your message</Text>
-      <TextInput
-        style={[styles.input, styles.message]}
+      <Field
+        label="Message"
         value={message}
         onChangeText={(v) => set({ message: v })}
         placeholder={SUGGESTIONS[theme]}
-        placeholderTextColor={colors.inkMuted}
         multiline
-        accessibilityLabel="Gift message"
+        counter={`${messageLen}/${MESSAGE_MAX_LENGTH}`}
       />
-      <View style={styles.counterRow}>
-        {!message ? (
-          <Text style={styles.suggest} onPress={() => set({ message: SUGGESTIONS[theme] })} accessibilityRole="button">
-            Use suggestion
-          </Text>
-        ) : (
-          <View />
-        )}
-        <Text style={[styles.counter, messageLen > MESSAGE_MAX_LENGTH && { color: colors.danger }]}>
-          {messageLen}/{MESSAGE_MAX_LENGTH}
-        </Text>
-      </View>
-
-      <Text style={styles.label}>From</Text>
-      <TextInput
-        style={styles.input}
+      {!message ? (
+        <Pressable onPress={() => set({ message: SUGGESTIONS[theme] })} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.suggest}>Use this message</Text>
+        </Pressable>
+      ) : null}
+      <Field
+        label="From"
         value={senderName}
         onChangeText={(v) => set({ senderName: v })}
         placeholder="Your name (optional)"
-        placeholderTextColor={colors.inkMuted}
         maxLength={NAME_MAX_LENGTH}
-        autoCapitalize="words"
-        accessibilityLabel="Your name"
       />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...font.title, color: colors.ink, marginBottom: space.md },
-  label: { ...font.label, color: colors.ink, marginTop: space.lg, marginBottom: space.sm },
+  preview: { marginBottom: space.lg, paddingHorizontal: space.lg },
+  field: { marginBottom: space.md },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.sm },
   input: {
-    ...font.body,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    fontFamily: fonts.sansRegular,
+    fontSize: 16,
+    color: colors.ink,
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: space.md,
     paddingVertical: 14,
-    color: colors.ink,
   },
-  message: { minHeight: 120, textAlignVertical: 'top' },
-  counterRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  suggest: { ...font.small, color: colors.goldDeep, fontWeight: '700' },
-  counter: { ...font.small, color: colors.inkMuted },
+  inputFocused: { borderColor: colors.ink },
+  multiline: { minHeight: 110, textAlignVertical: 'top', fontFamily: fonts.serifItalic, fontSize: 20, lineHeight: 26 },
+  suggest: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 14,
+    color: colors.ink,
+    textDecorationLine: 'underline',
+    marginTop: -space.sm,
+    marginBottom: space.md,
+  },
 });

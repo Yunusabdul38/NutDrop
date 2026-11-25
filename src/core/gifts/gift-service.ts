@@ -59,7 +59,7 @@ export const giftService = {
 
     let token: string;
     try {
-      token = await sendService.execute(prepared.operationId, 'NutDrop gift 🎁');
+      token = await sendService.execute(prepared.operationId, 'NutDrop gift');
     } catch (err) {
       const error = toNutDropError(err);
       const outcome = await sendService.getOutcome(prepared.operationId).catch(() => null);
@@ -144,7 +144,11 @@ export const giftService = {
       if (!gift) return;
       const status = statusFromOutcome(gift.status, outcome);
       if (status !== gift.status) {
-        await giftRepository.updateStatus(gift.id, status, status === 'claimed' ? { claimedAt: Date.now() } : undefined);
+        await giftRepository.updateStatus(
+          gift.id,
+          status,
+          status === 'claimed' ? { claimedAt: Date.now() } : undefined,
+        );
         onChange();
       }
     });

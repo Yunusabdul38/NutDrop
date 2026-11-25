@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { useAppStore } from '../state/app-store';
-import { colors, font, space } from '../theme';
+import { colors, fonts, space, type } from '../theme';
 
 let devRedirected = false;
 
@@ -27,7 +27,11 @@ export default function Index() {
       return;
     }
     router.replace(
-      autorun === 'app' ? '/dev/cashu-check?autorun=1&suite=app' : autorun === 'tour' ? '/dev/tour' : '/dev/cashu-check?autorun=1',
+      autorun === 'app'
+        ? '/dev/cashu-check?autorun=1&suite=app'
+        : autorun === 'tour'
+          ? '/dev/tour'
+          : '/dev/cashu-check?autorun=1',
     );
   }, [autorun]);
   if (autorun && autorun !== 'openurl') return null;
@@ -37,8 +41,8 @@ export default function Index() {
 
   return (
     <View style={styles.center}>
-      <Text style={styles.logo}>🎁</Text>
       <Text style={styles.brand}>NutDrop</Text>
+      <Text style={type.caption}>Give money a little more meaning.</Text>
       {status === 'error' ? (
         <View style={styles.errorBox}>
           <Text style={styles.error}>{error}</Text>
@@ -52,9 +56,15 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cream, padding: space.lg },
-  logo: { fontSize: 64 },
-  brand: { ...font.title, color: colors.ink, marginTop: space.sm },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.paper,
+    padding: space.lg,
+    gap: 6,
+  },
+  brand: { fontFamily: fonts.serif, fontSize: 44, color: colors.ink },
   errorBox: { marginTop: space.lg, gap: space.md, alignItems: 'stretch', width: '100%', maxWidth: 360 },
-  error: { ...font.body, color: colors.inkSoft, textAlign: 'center' },
+  error: { ...type.body, textAlign: 'center' },
 });

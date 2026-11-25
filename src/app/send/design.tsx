@@ -1,59 +1,97 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowRight } from 'lucide-react-native';
+import { useRef } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftCard } from '../../components/GiftCard';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { Screen } from '../../components/Screen';
+import { StepHeader } from '../../components/StepHeader';
 import { useDraftStore } from '../../state/draft-store';
-import { colors, font, giftThemes, radius, space } from '../../theme';
-import { GIFT_THEMES } from '../../types/gift';
+import { colors, fonts, giftThemes, space, type } from '../../theme';
+import { GIFT_THEMES, type GiftTheme } from '../../types/gift';
+
+const GAP = 14;
 
 export default function Design() {
-  const { theme, amount, set } = useDraftStore();
+  const { theme, amount, recipientName, set } = useDraftStore();
+  const { width } = useWindowDimensions();
+  const pageW = Math.min(width, 520);
+  const cardW = pageW - space.lg * 2 - 20;
+  const step = cardW + GAP;
+  const side = (pageW - cardW) / 2;
+  const list = useRef<FlatList<GiftTheme>>(null);
+  const index = GIFT_THEMES.indexOf(theme);
+  const t = giftThemes[theme];
+
+  const select = (i: number) => {
+    set({ theme: GIFT_THEMES[i] });
+    list.current?.scrollToOffset({ offset: i * step, animated: true });
+  };
 
   return (
-    <Screen footer={<PrimaryButton label="Continue" onPress={() => router.push('/send/personalize')} />}>
-      <Text style={styles.title}>Choose a gift design</Text>
-      <View style={styles.grid}>
-        {GIFT_THEMES.map((key) => {
-          const t = giftThemes[key];
-          const selected = key === theme;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => set({ theme: key })}
-              style={[styles.tile, { backgroundColor: t.background }, selected && { borderColor: t.accent }]}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${t.label} design`}
-            >
-              <Text style={styles.tileEmoji}>{t.emoji}</Text>
-              <Text style={[styles.tileLabel, { color: t.ink }]}>{t.label}</Text>
-              <Text style={[styles.tileTag, { color: t.accent }]}>{t.tagline}</Text>
-            </Pressable>
-          );
-        })}
+    <SafeAreaView style={styles.fill} edges={['bottom']}>
+      <View style={[styles.column, { width: pageW }]}>
+        <View style={styles.pad}>
+          <StepHeader step={2} title="Choose a design" />
+        </View>
+
+        <View style={styles.carousel}>
+          <FlatList
+            ref={list}
+            data={GIFT_THEMES as unknown as GiftTheme[]}
+            keyExtractor={(k) => k}
+            horizontal
+            style={styles.list}
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={step}
+            decelerationRate="fast"
+            contentContainerStyle={{ paddingHorizontal: side, gap: GAP }}
+            initialScrollIndex={Math.max(0, index)}
+            getItemLayout={(_, i) => ({ length: step, offset: step * i, index: i })}
+            onMomentumScrollEnd={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.x / step);
+              if (GIFT_THEMES[i] && GIFT_THEMES[i] !== theme) set({ theme: GIFT_THEMES[i] });
+            }}
+            renderItem={({ item, index: i }) => (
+              <Pressable
+                onPress={() => select(i)}
+                style={{ width: cardW, opacity: item === theme ? 1 : 0.55 }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: item === theme }}
+                accessibilityLabel={`${giftThemes[item].label} design`}
+              >
+                <GiftCard theme={item} amount={amount} recipientName={recipientName.trim() || undefined} />
+              </Pressable>
+            )}
+          />
+          <View style={[styles.pad, styles.caption]}>
+            <Text style={styles.name}>{t.label}</Text>
+            <Text style={type.body}>{t.tagline}</Text>
+            <View style={styles.dots}>
+              {GIFT_THEMES.map((k) => (
+                <View key={k} style={[styles.dot, k === theme && styles.dotActive]} />
+              ))}
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.pad}>
+          <PrimaryButton label="Continue" iconRight={ArrowRight} onPress={() => router.push('/send/personalize')} />
+        </View>
       </View>
-      <Text style={styles.previewLabel}>Preview</Text>
-      <GiftCard theme={theme} amount={amount} compact />
-    </Screen>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...font.title, color: colors.ink, marginBottom: space.lg },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  tile: {
-    width: '47%',
-    flexGrow: 1,
-    borderRadius: radius.lg,
-    padding: space.md,
-    borderWidth: 3,
-    borderColor: 'transparent',
-    minHeight: 120,
-    justifyContent: 'flex-end',
-  },
-  tileEmoji: { fontSize: 34, position: 'absolute', top: space.md, left: space.md },
-  tileLabel: { ...font.heading },
-  tileTag: { ...font.small },
-  previewLabel: { ...font.small, color: colors.inkMuted, textTransform: 'uppercase', letterSpacing: 1, marginTop: space.xl, marginBottom: space.sm },
+  fill: { flex: 1, backgroundColor: colors.paper },
+  column: { flex: 1, alignSelf: 'center', paddingTop: space.sm, paddingBottom: space.md },
+  pad: { paddingHorizontal: space.lg },
+  carousel: { flex: 1, justifyContent: 'center', gap: space.lg },
+  list: { flexGrow: 0 },
+  caption: { alignItems: 'center', gap: 4 },
+  name: { fontFamily: fonts.serif, fontSize: 30, color: colors.ink },
+  dots: { flexDirection: 'row', gap: 6, marginTop: space.md },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lineStrong },
+  dotActive: { width: 22, backgroundColor: colors.ink },
 });

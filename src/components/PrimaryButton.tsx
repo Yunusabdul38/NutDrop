@@ -1,8 +1,9 @@
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native';
-import { colors, font, radius, space } from '../theme';
+import type { LucideIcon } from 'lucide-react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { colors, fonts, radius, space } from '../theme';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'inverse';
 
 interface Props {
   label: string;
@@ -10,13 +11,34 @@ interface Props {
   variant?: Variant;
   disabled?: boolean;
   loading?: boolean;
-  icon?: string;
+  /** Lucide icon component (never emoji). */
+  icon?: LucideIcon;
+  iconRight?: LucideIcon;
   style?: ViewStyle;
   accessibilityHint?: string;
 }
 
-export function PrimaryButton({ label, onPress, variant = 'primary', disabled, loading, icon, style, accessibilityHint }: Props) {
+const palette: Record<Variant, { bg: string; fg: string; border?: string }> = {
+  primary: { bg: colors.ink, fg: colors.paper },
+  secondary: { bg: colors.surface, fg: colors.ink, border: colors.line },
+  ghost: { bg: 'transparent', fg: colors.ink },
+  danger: { bg: colors.danger, fg: colors.white },
+  inverse: { bg: colors.paper, fg: colors.ink },
+};
+
+export function PrimaryButton({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled,
+  loading,
+  icon: Icon,
+  iconRight: IconRight,
+  style,
+  accessibilityHint,
+}: Props) {
   const inactive = disabled || loading;
+  const p = palette[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,19 +52,22 @@ export function PrimaryButton({ label, onPress, variant = 'primary', disabled, l
       }}
       style={({ pressed }) => [
         styles.base,
-        styles[variant],
+        { backgroundColor: p.bg },
+        p.border ? { borderWidth: 1, borderColor: p.border } : null,
+        variant === 'ghost' && styles.ghost,
         inactive && styles.disabled,
         pressed && !inactive && styles.pressed,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? colors.white : colors.ink} />
+        <ActivityIndicator color={p.fg} />
       ) : (
-        <Text style={[styles.label, labelStyles[variant]]}>
-          {icon ? `${icon}  ` : ''}
-          {label}
-        </Text>
+        <View style={styles.row}>
+          {Icon ? <Icon size={18} color={p.fg} strokeWidth={2} /> : null}
+          <Text style={[styles.label, { color: p.fg }]}>{label}</Text>
+          {IconRight ? <IconRight size={18} color={p.fg} strokeWidth={2} /> : null}
+        </View>
       )}
     </Pressable>
   );
@@ -51,23 +76,14 @@ export function PrimaryButton({ label, onPress, variant = 'primary', disabled, l
 const styles = StyleSheet.create({
   base: {
     minHeight: 56,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     paddingHorizontal: space.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: colors.ink },
-  secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
-  ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: colors.danger },
-  disabled: { opacity: 0.45 },
-  pressed: { transform: [{ scale: 0.98 }], opacity: 0.9 },
-  label: { ...font.label, fontSize: 17 },
-});
-
-const labelStyles = StyleSheet.create({
-  primary: { color: colors.white },
-  secondary: { color: colors.ink },
-  ghost: { color: colors.inkSoft },
-  danger: { color: colors.white },
+  ghost: { minHeight: 48 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  disabled: { opacity: 0.35 },
+  pressed: { transform: [{ scale: 0.985 }], opacity: 0.92 },
+  label: { fontFamily: fonts.sansSemibold, fontSize: 16, letterSpacing: 0.1 },
 });

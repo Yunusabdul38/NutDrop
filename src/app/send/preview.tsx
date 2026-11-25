@@ -1,35 +1,49 @@
 import { router } from 'expo-router';
+import { ArrowRight, PenLine } from 'lucide-react-native';
 import { StyleSheet, Text } from 'react-native';
-import { GiftCard } from '../../components/GiftCard';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { GiftCard, GiftNote } from '../../components/GiftCard';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
+import { StepHeader } from '../../components/StepHeader';
 import { useDraftStore } from '../../state/draft-store';
-import { colors, font, space } from '../../theme';
+import { space, type } from '../../theme';
 
-/** Exactly what the recipient will see after opening the gift. */
+/** Exactly what the recipient sees after the envelope opens. */
 export default function Preview() {
   const { theme, amount, senderName, recipientName, message } = useDraftStore();
   return (
     <Screen
+      edges={['bottom']}
       footer={
         <>
-          <PrimaryButton label="Looks perfect" onPress={() => router.push('/send/confirm')} />
-          <PrimaryButton label="Edit" variant="ghost" onPress={() => router.back()} />
+          <PrimaryButton label="Looks good" iconRight={ArrowRight} onPress={() => router.push('/send/confirm')} />
+          <PrimaryButton label="Edit message" icon={PenLine} variant="ghost" onPress={() => router.back()} />
         </>
       }
     >
-      <Text style={styles.title}>This is what they’ll see</Text>
-      <GiftCard
-        theme={theme}
-        amount={amount}
-        senderName={senderName.trim() || undefined}
-        recipientName={recipientName.trim() || undefined}
-        message={message.trim() || undefined}
-      />
+      <StepHeader step={4} title="Their gift" />
+      <Text style={[type.body, styles.lead]}>This is exactly what they’ll see when they open it.</Text>
+      <Animated.View entering={FadeInDown.duration(350)}>
+        <GiftCard
+          theme={theme}
+          amount={amount}
+          senderName={senderName.trim() || undefined}
+          recipientName={recipientName.trim() || undefined}
+        />
+      </Animated.View>
+      <Animated.View entering={FadeInDown.delay(120).duration(350)}>
+        <GiftNote
+          message={message.trim() || undefined}
+          senderName={senderName.trim() || undefined}
+          style={styles.note}
+        />
+      </Animated.View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { ...font.heading, color: colors.inkSoft, textAlign: 'center', marginBottom: space.lg },
+  lead: { marginTop: -space.sm, marginBottom: space.lg },
+  note: { marginTop: space.md },
 });

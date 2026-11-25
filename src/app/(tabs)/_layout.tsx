@@ -1,15 +1,12 @@
 import { Redirect, Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Gift, House, Settings2, type LucideIcon } from 'lucide-react-native';
+import type { ColorValue } from 'react-native';
 import { useAppStore } from '../../state/app-store';
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 
-function TabIcon({ glyph, focused }: { glyph: string; focused: boolean }) {
-  return <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>{glyph}</Text>;
-}
-
-const icon = (glyph: string) =>
-  function TabBarIcon({ focused }: { focused: boolean }) {
-    return <TabIcon glyph={glyph} focused={focused} />;
+const icon = (Icon: LucideIcon) =>
+  function TabBarIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+    return <Icon size={22} color={color as string} strokeWidth={focused ? 2.2 : 1.8} />;
   };
 
 export default function TabsLayout() {
@@ -21,15 +18,19 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.ink,
-        tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line },
-        tabBarLabelStyle: { fontWeight: '600' },
-        sceneStyle: { backgroundColor: colors.cream },
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: {
+          backgroundColor: colors.paper,
+          borderTopColor: colors.line,
+          borderTopWidth: 1,
+        },
+        tabBarLabelStyle: { fontFamily: fonts.sansSemibold, fontSize: 11.5, letterSpacing: 0.2 },
+        sceneStyle: { backgroundColor: colors.paper },
       }}
     >
-      <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: icon('🏠') }} />
-      <Tabs.Screen name="gifts" options={{ title: 'My Gifts', tabBarIcon: icon('🎁') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('⚙️') }} />
+      <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: icon(House) }} />
+      <Tabs.Screen name="gifts" options={{ title: 'Gifts', tabBarIcon: icon(Gift) }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon(Settings2) }} />
     </Tabs>
   );
 }

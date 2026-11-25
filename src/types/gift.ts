@@ -12,15 +12,7 @@ export type GiftTheme = (typeof GIFT_THEMES)[number];
  * - unknown: we cannot determine the state (e.g. mint unreachable)
  */
 export type GiftStatus =
-  | 'draft'
-  | 'preparing'
-  | 'ready'
-  | 'shared'
-  | 'claiming'
-  | 'claimed'
-  | 'reclaimed'
-  | 'failed'
-  | 'unknown';
+  'draft' | 'preparing' | 'ready' | 'shared' | 'claiming' | 'claimed' | 'reclaimed' | 'failed' | 'unknown';
 
 export type GiftDirection = 'sent' | 'received';
 

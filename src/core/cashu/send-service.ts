@@ -14,7 +14,11 @@ export const sendService = {
     } catch (err) {
       const e = toNutDropError(err);
       if (/not sufficient|insufficient/i.test(e.detail ?? '')) {
-        throw new NutDropError('insufficient_funds', `${friendlyMessage.insufficient_funds} Fees need a few extra sats.`, e.detail);
+        throw new NutDropError(
+          'insufficient_funds',
+          `${friendlyMessage.insufficient_funds} Fees need a few extra sats.`,
+          e.detail,
+        );
       }
       throw e;
     }

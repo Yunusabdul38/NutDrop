@@ -37,9 +37,7 @@ export const amountErrorMessage: Record<Exclude<AmountValidation, { ok: true }>[
 
 /** Format integer sats with grouping, e.g. 2100 -> "2,100". */
 export function formatSats(sats: number | bigint, locale = 'en-US'): string {
-  return typeof sats === 'bigint'
-    ? sats.toLocaleString(locale)
-    : Math.trunc(sats).toLocaleString(locale);
+  return typeof sats === 'bigint' ? sats.toLocaleString(locale) : Math.trunc(sats).toLocaleString(locale);
 }
 
 /** "1 sat", "2,100 sats". */
