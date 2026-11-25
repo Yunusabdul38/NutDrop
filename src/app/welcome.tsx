@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Notice } from '../components/Notice';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { Screen } from '../components/Screen';
@@ -17,6 +17,11 @@ export default function Welcome() {
     setError(null);
     try {
       await createNewWallet();
+      // createNewWallet records start failures in the store instead of throwing.
+      if (useAppStore.getState().status !== 'ready') {
+        setError(useAppStore.getState().error ?? 'We could not start your wallet. Please try again.');
+        return;
+      }
       router.replace('/backup?onboarding=1');
     } catch {
       setError('We could not create your wallet. Please try again.');
@@ -25,14 +30,30 @@ export default function Welcome() {
     }
   };
 
+  // Milestone 1: the browser has no wallet. The web build only opens gift links.
+  const footer =
+    Platform.OS === 'web' ? (
+      <Notice tone="info" title="Got a gift link?">
+        Open it on your phone. NutDrop gifts open right in your browser, and you can claim them in the NutDrop app or
+        any Cashu wallet.
+      </Notice>
+    ) : undefined;
+
   return (
     <Screen
       footer={
-        <>
-          {error ? <Notice tone="danger">{error}</Notice> : null}
-          <PrimaryButton label="Create my wallet" onPress={onCreate} loading={busy} />
-          <PrimaryButton label="I already have a wallet" variant="ghost" onPress={() => router.push('/restore')} disabled={busy} />
-        </>
+        footer ?? (
+          <>
+            {error ? <Notice tone="danger">{error}</Notice> : null}
+            <PrimaryButton label="Create my wallet" onPress={onCreate} loading={busy} />
+            <PrimaryButton
+              label="I already have a wallet"
+              variant="ghost"
+              onPress={() => router.push('/restore')}
+              disabled={busy}
+            />
+          </>
+        )
       }
     >
       <View style={styles.hero}>
@@ -42,7 +63,8 @@ export default function Welcome() {
         <Text style={styles.brand}>NUTDROP</Text>
         <Text style={styles.title}>Give someone a little happiness.</Text>
         <Text style={styles.body}>
-          Send real digital cash as a beautiful gift. No complicated payment instructions. Just create, share and surprise.
+          Send real digital cash as a beautiful gift. No complicated payment instructions. Just create, share and
+          surprise.
         </Text>
       </View>
       <View style={styles.steps}>
@@ -68,7 +90,14 @@ const styles = StyleSheet.create({
   title: { ...font.title, color: colors.ink, textAlign: 'center', marginTop: space.sm },
   body: { ...font.body, color: colors.inkSoft, textAlign: 'center', marginTop: space.md },
   steps: { marginTop: space.xl, gap: space.md },
-  step: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.card, padding: space.md, borderRadius: 16 },
+  step: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.card,
+    padding: space.md,
+    borderRadius: 16,
+  },
   stepIcon: { fontSize: 24 },
   stepText: { ...font.body, color: colors.ink, flex: 1 },
 });

@@ -45,6 +45,7 @@ export default function ClaimGift() {
   const [prepared, setPrepared] = useState<PreparedReceive | null>(null);
   const [received, setReceived] = useState(0);
   const [alreadyMine, setAlreadyMine] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const info: TokenInfo | null = useMemo(() => {
     if (link.status !== 'ok') return null;
@@ -280,11 +281,24 @@ export default function ClaimGift() {
           </>
         }
       >
+        <GiftCard
+          theme={presentation.theme}
+          amount={info.amount}
+          senderName={presentation.senderName}
+          recipientName={presentation.recipientName}
+          compact
+        />
         <Text style={styles.title}>Claim your {formatSats(info.amount)} sats</Text>
-        <Text style={styles.body}>
-          Open this gift in the NutDrop app to add it to your wallet. Don’t have the app yet? Install NutDrop, then tap
-          this link again.
-        </Text>
+        <View style={styles.optionBox}>
+          <Text style={styles.optionTitle}>📱 Open in NutDrop</Text>
+          <Text style={styles.optionBody}>
+            Adds the gift to your NutDrop wallet. No app yet? Install NutDrop, then open this link again.
+          </Text>
+        </View>
+        <View style={styles.optionBox}>
+          <Text style={styles.optionTitle}>🥜 Use another Cashu wallet</Text>
+          <Text style={styles.optionBody}>Already use a Cashu ecash wallet? Copy the gift into it instead.</Text>
+        </View>
       </Screen>
     );
   }
@@ -320,7 +334,13 @@ export default function ClaimGift() {
       <Screen
         footer={
           <>
-            <PrimaryButton label="Copy gift token" onPress={() => Clipboard.setStringAsync(token)} />
+            <PrimaryButton
+              label={copied ? 'Copied! Paste it in your wallet' : 'Copy gift token'}
+              onPress={async () => {
+                await Clipboard.setStringAsync(token);
+                setCopied(true);
+              }}
+            />
             <PrimaryButton label="Back" variant="ghost" onPress={() => setPhase('choose')} />
           </>
         }
