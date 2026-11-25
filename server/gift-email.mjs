@@ -1,5 +1,5 @@
 // NutDrop gift email: validates a request and sends the fixed NutDrop email through Resend.
-// Framework-free so it can run behind node:http (server/email-server.mjs) or a serverless function.
+// Framework-free so it can run behind node:http (server/api-server.mjs) or a serverless function.
 //
 // Security:
 // - Only sends NutDrop's own template. Callers cannot choose the subject, sender or raw body,

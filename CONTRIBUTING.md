@@ -6,8 +6,12 @@ Thanks for helping make ecash feel like a gift.
 
 ```bash
 npm install
+cp .env.example .env
+npm run server        # optional: email + fundraisers API on :8787
 npx expo run:ios      # or run:android. Needs a development build (native modules)
 ```
+
+The demo video lives in `video/` (its own `package.json`; see `video/README.md`).
 
 ## Before you open a PR
 
@@ -18,7 +22,7 @@ npm test
 npm run test:integration   # live test mint, needs network
 ```
 
-For anything touching Cashu flows, also run the on-device suites in a dev build (start Metro with `EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1` or `=app`).
+For anything touching Cashu flows, also run the on-device suites in a dev build (start Metro with `EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1` or `=app`, with `npm run server` running for the fundraiser steps).
 
 ## Ground rules
 
@@ -28,3 +32,6 @@ For anything touching Cashu flows, also run the on-device suites in a dev build 
 - Amounts are integer sats. No floating-point money.
 - Show success only after Coco reports the operation `finalized`.
 - Use `npx expo install` for Expo packages.
+- Gift links must stay compact (they become QR codes): `tests/integration/link-size.test.ts` fails if they grow.
+- The server must never receive an unlocked gift token it could spend, except an emailed link the sender chose to send.
+- Every link and QR code is built from `EXPO_PUBLIC_SITE_URL` (`src/config.ts`). Never hard-code a host.
