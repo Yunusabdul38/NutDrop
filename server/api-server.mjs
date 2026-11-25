@@ -67,7 +67,10 @@ const server = http.createServer(async (req, res) => {
     if (path.startsWith('/api/fundraisers')) {
       const body = req.method === 'POST' ? await readJson(req) : undefined;
       const headers = { 'x-owner-secret': req.headers['x-owner-secret'] };
-      const result = handleFundraisers({ method: req.method ?? 'GET', path, body, headers, ip }, { store, env: process.env, allow });
+      const result = handleFundraisers(
+        { method: req.method ?? 'GET', path, body, headers, ip },
+        { store, env: process.env, allow },
+      );
       if (result) return send(result.status, result.json);
     }
 
@@ -76,7 +79,9 @@ const server = http.createServer(async (req, res) => {
     const status = err?.status ?? 500;
     // Never log request bodies: they contain gift links or tokens.
     if (status === 500) console.warn('[api] unexpected error');
-    return send(status, { error: status === 413 ? 'Request too large.' : status === 400 ? 'Invalid JSON.' : 'Something went wrong.' });
+    return send(status, {
+      error: status === 413 ? 'Request too large.' : status === 400 ? 'Invalid JSON.' : 'Something went wrong.',
+    });
   }
 });
 

@@ -23,9 +23,32 @@ const receivedCopy: Partial<Record<GiftStatus, Look>> = {
   unknown: { label: 'Not confirmed yet', dot: colors.warn },
 };
 
+const giveawayCopy: Partial<Record<GiftStatus, Look>> = {
+  ready: { label: 'Not claimed yet', dot: colors.warn },
+  shared: { label: 'Not claimed yet', dot: colors.warn },
+  claimed: { label: 'Claimed · used up', dot: colors.positive },
+};
+
+const donationCopy: Partial<Record<GiftStatus, Look>> = {
+  ready: { label: 'Not delivered yet', dot: colors.warn },
+  shared: { label: 'Donated', dot: colors.positive },
+  claimed: { label: 'Collected by organizer', dot: colors.positive },
+};
+
+type BadgeGift = Pick<Gift, 'status' | 'direction'> & Partial<Pick<Gift, 'delivery'>>;
+
+function lookFor(gift: BadgeGift): Look {
+  if (gift.direction === 'received') return receivedCopy[gift.status] ?? sentCopy[gift.status];
+  if (gift.delivery === 'giveaway') {
+    return giveawayCopy[gift.status] ?? sentCopy[gift.status];
+  }
+  if (gift.delivery === 'fundraiser') return donationCopy[gift.status] ?? sentCopy[gift.status];
+  return sentCopy[gift.status];
+}
+
 /** Quiet status: a coloured dot and a label, no pill soup. */
-export function GiftStatusBadge({ gift }: { gift: Pick<Gift, 'status' | 'direction'> }) {
-  const c = (gift.direction === 'received' && receivedCopy[gift.status]) || sentCopy[gift.status];
+export function GiftStatusBadge({ gift }: { gift: BadgeGift }) {
+  const c = lookFor(gift);
   return (
     <View style={styles.row} accessibilityLabel={`Status: ${c.label}`}>
       <View style={[styles.dot, { backgroundColor: c.dot }]} />

@@ -25,7 +25,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit & { ownerSecret?: string } = {}): Promise<T> {
+export async function apiCall<T>(path: string, init: RequestInit & { ownerSecret?: string } = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -53,25 +53,25 @@ export const fundraiserApi = {
     pubkey: string;
     ownerHash: string;
   }) {
-    return call<{ id: string }>('/api/fundraisers', { method: 'POST', body: JSON.stringify(input) });
+    return apiCall<{ id: string }>('/api/fundraisers', { method: 'POST', body: JSON.stringify(input) });
   },
   get(id: string) {
-    return call<PublicFundraiser>(`/api/fundraisers/${encodeURIComponent(id)}`);
+    return apiCall<PublicFundraiser>(`/api/fundraisers/${encodeURIComponent(id)}`);
   },
   donate(id: string, body: { token: string; amount: number; name?: string; anonymous: boolean; message?: string }) {
-    return call<{ ok: true; duplicate?: boolean }>(`/api/fundraisers/${encodeURIComponent(id)}/donations`, {
+    return apiCall<{ ok: true; duplicate?: boolean }>(`/api/fundraisers/${encodeURIComponent(id)}/donations`, {
       method: 'POST',
       body: JSON.stringify(body),
     });
   },
   inbox(id: string, ownerSecret: string) {
-    return call<{ donations: { id: string; token: string; amount: number }[] }>(
+    return apiCall<{ donations: { id: string; token: string; amount: number }[] }>(
       `/api/fundraisers/${encodeURIComponent(id)}/inbox`,
       { ownerSecret },
     );
   },
   ack(id: string, ownerSecret: string, ids: string[]) {
-    return call<{ ok: true }>(`/api/fundraisers/${encodeURIComponent(id)}/inbox/ack`, {
+    return apiCall<{ ok: true }>(`/api/fundraisers/${encodeURIComponent(id)}/inbox/ack`, {
       method: 'POST',
       body: JSON.stringify({ ids }),
       ownerSecret,

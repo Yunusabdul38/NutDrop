@@ -4,7 +4,7 @@
 // Security:
 // - Only sends NutDrop's own template. Callers cannot choose the subject, sender or raw body,
 //   so the endpoint cannot be used as a general spam relay.
-// - Only accepts gift links on the configured GIFT_BASE_URL with a payload fragment.
+// - Only accepts gift links on the configured EXPO_PUBLIC_SITE_URL with a payload fragment.
 // - Rate-limited per client IP and per recipient (in memory; good enough for a single instance).
 // - Never logs the gift link, the message, or the recipient address.
 
@@ -35,7 +35,10 @@ function allow(key, max) {
 }
 
 const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
 
 const clean = (s, max) =>
   typeof s === 'string'
@@ -73,9 +76,7 @@ export function validate(body, giftBaseUrl) {
 export function renderEmail(v) {
   const t = THEMES[v.theme];
   const from = v.senderName || 'Someone';
-  const subject = v.locked
-    ? `${from} sent you a gift with a riddle`
-    : `${from} sent you a gift`;
+  const subject = v.locked ? `${from} sent you a gift with a riddle` : `${from} sent you a gift`;
   const greeting = v.recipientName ? `${esc(v.recipientName)}, you have a gift.` : 'You have a gift.';
   const amountLine = v.amount ? `${v.amount.toLocaleString('en-US')} sats` : 'A gift';
   const html = `<!doctype html><html><body style="margin:0;background:#F5F1EA;font-family:Helvetica,Arial,sans-serif;color:#16130F">
@@ -108,7 +109,7 @@ ${v.locked ? `<tr><td style="padding-top:20px"><div style="background:#FFFDF9;bo
 export async function handleGiftEmail(body, ctx) {
   const { env } = ctx;
   if (!env.RESEND_API_KEY) return { status: 503, json: { error: 'Email isn’t set up on this server yet.' } };
-  const v = validate(body, env.EXPO_PUBLIC_GIFT_BASE_URL ?? 'https://nutdrop.app');
+  const v = validate(body, env.EXPO_PUBLIC_SITE_URL ?? env.EXPO_PUBLIC_GIFT_BASE_URL ?? 'https://nutdrop.app');
   if (v.error) return { status: 400, json: { error: v.error } };
   if (!allow(`ip:${ctx.ip}`, LIMITS.perIpPerHour) || !allow(`to:${v.to}`, LIMITS.perRecipientPerHour)) {
     return { status: 429, json: { error: 'Too many emails right now. Try again later or share the link instead.' } };
@@ -117,7 +118,13 @@ export async function handleGiftEmail(body, ctx) {
   const res = await (ctx.fetchImpl ?? fetch)('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.RESEND_FROM_EMAIL || 'NutDrop <onboarding@resend.dev>', to: [v.to], subject, html, text }),
+    body: JSON.stringify({
+      from: env.RESEND_FROM_EMAIL || 'NutDrop <onboarding@resend.dev>',
+      to: [v.to],
+      subject,
+      html,
+      text,
+    }),
   });
   if (!res.ok) {
     // Log only the status, never the request (it contains the gift link).

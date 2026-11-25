@@ -1,12 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowUpRight, ChevronRight, HandCoins, Plus, ShieldCheck } from 'lucide-react-native';
+import { ArrowUpRight, Plus, ScanLine, ShieldCheck } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftListItem } from '../../components/GiftListItem';
-import { GiftThumb } from '../../components/GiftCard';
-import { fundraiserService } from '../../core/fundraisers/fundraiser-service';
-import type { OwnedFundraiser } from '../../core/fundraisers/fundraiser-repository';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useAppStore } from '../../state/app-store';
 import { IS_TEST_MINT } from '../../config';
@@ -23,13 +20,12 @@ export default function Home() {
   const { balance, gifts, refreshBalance, refreshGifts, backupAcknowledged } = useAppStore();
   const resetDraft = useDraftStore((s) => s.reset);
   const [refreshing, setRefreshing] = useState(false);
-  const [funds, setFunds] = useState<OwnedFundraiser[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       void refreshBalance();
       void refreshGifts();
-      fundraiserService.listOwned().then(setFunds, () => {});
+      void useAppStore.getState().syncGifts();
     }, [refreshBalance, refreshGifts]),
   );
 
@@ -51,13 +47,24 @@ export default function Home() {
       >
         <View style={styles.header}>
           <Text style={styles.brand}>NutDrop</Text>
-          {IS_TEST_MINT ? (
-            <View style={styles.testTag} accessibilityLabel="Test mode: these sats have no real value">
-              <Text style={styles.testTagText}>Test mode</Text>
-            </View>
-          ) : (
-            <Text style={type.caption}>{greeting()}</Text>
-          )}
+          <View style={styles.headerRight}>
+            {IS_TEST_MINT ? (
+              <View style={styles.testTag} accessibilityLabel="Test mode: these sats have no real value">
+                <Text style={styles.testTagText}>Test mode</Text>
+              </View>
+            ) : (
+              <Text style={type.caption}>{greeting()}</Text>
+            )}
+            <Pressable
+              onPress={() => router.push('/scan')}
+              hitSlop={10}
+              style={styles.scanBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Scan a gift or fundraiser QR code"
+            >
+              <ScanLine size={19} color={colors.ink} strokeWidth={1.9} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.balanceBlock}>
@@ -108,39 +115,6 @@ export default function Home() {
         ) : null}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.section}>Fundraisers</Text>
-        </View>
-        {funds.map((f) => (
-          <Pressable
-            key={f.id}
-            onPress={() => router.push(`/fundraiser/${f.id}`)}
-            style={styles.fundRow}
-            accessibilityRole="button"
-          >
-            <GiftThumb theme={f.theme} size={44} />
-            <View style={styles.flex}>
-              <Text style={type.label} numberOfLines={1}>
-                {f.title}
-              </Text>
-              <Text style={type.caption}>
-                {formatSats(f.collected)} sats collected{f.goal ? ` of ${formatSats(f.goal)}` : ''}
-              </Text>
-            </View>
-            <ChevronRight size={18} color={colors.muted} />
-          </Pressable>
-        ))}
-        <Pressable onPress={() => router.push('/fundraiser/new')} style={styles.fundRow} accessibilityRole="button">
-          <View style={styles.fundIcon}>
-            <HandCoins size={20} color={colors.ink} strokeWidth={1.8} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={type.label}>Start a fundraiser</Text>
-            <Text style={type.caption}>One link anyone can donate to. Only you can collect.</Text>
-          </View>
-          <ChevronRight size={18} color={colors.muted} />
-        </Pressable>
-
-        <View style={styles.sectionHeader}>
           <Text style={styles.section}>Recent gifts</Text>
           {gifts.length > recent.length ? (
             <Pressable onPress={() => router.push('/gifts')} hitSlop={8}>
@@ -175,6 +149,17 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingBottom: space.xl, width: '100%', maxWidth: 520, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  scanBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   brand: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink },
   testTag: {
     borderWidth: 1,
@@ -214,23 +199,6 @@ const styles = StyleSheet.create({
   },
   section: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink },
   link: { fontFamily: fonts.sansSemibold, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
-  fundRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  fundIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   empty: { paddingVertical: space.xl, gap: 4 },
   emptyTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.ink },
 });

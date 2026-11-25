@@ -113,6 +113,8 @@ export const giftRepository: GiftRepository = {
       `);
       version = 2;
     }
+    // Note: some dev databases reached user_version 3 (a since-removed claimed_by column,
+    // harmless if present). The next migration must be `version < 4`.
   },
 
   async upsert(g) {

@@ -97,7 +97,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
     const start = await balance();
     if (start < 150) {
       await step(
-        "Top up 200 sats via app top-up flow",
+        'Top up 200 sats via app top-up flow',
         async () => {
           const topUp = await walletService.createTopUp(200);
           if (!topUp.invoice.toLowerCase().startsWith('lnbc') && !topUp.invoice.toLowerCase().startsWith('lntb'))
@@ -212,64 +212,89 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
     );
 
     // 6b. Code-locked private gift: wrong answer refused, right answer unlocks, exact amount claimed
-    const lockedUrl = await step('Create a locked gift (private, with hint)', async () => {
-      const p = await sendService.prepare(mintUrl, GIFT);
-      const { gift, url } = await giftService.createGift(
-        p,
-        { theme: 'blessing', senderName: 'Yunus', message: 'For the one who remembers.' },
-        { delivery: 'link', lock: { answer: 'Lagos Island', hint: 'Where did we first meet?', mode: 'private' } },
-      );
-      const link = parseGiftUrl(url)!;
-      if (link.token) throw new Error('locked link must not contain the token');
-      if (!gift.lock || gift.lock.h !== 'Where did we first meet?') throw new Error('lock not stored with hint');
-      const again = parseGiftUrl(await giftService.getShareUrl((await giftRepository.get(gift.id))!))!;
-      if (again.lock?.c !== link.lock?.c) throw new Error('share-again link differs');
-      return url;
-    }, () => 'link holds ciphertext only; share-again rebuilt from storage');
-    await step('Wrong answer is refused (on-device scrypt timing)', async () => {
-      const t0 = Date.now();
-      const tok = await unlockToken(parseGiftUrl(lockedUrl)!.lock!, 'Abuja');
-      if (tok !== null) throw new Error('wrong answer unlocked the gift');
-      return Date.now() - t0;
-    }, (ms) => `refused in ${ms}ms`);
-    await step(`Right answer unlocks; separate wallet nets exactly ${GIFT}`, async () => {
-      const t0 = Date.now();
-      const tok = await unlockToken(parseGiftUrl(lockedUrl)!.lock!, '  lagos island ');
-      if (!tok) throw new Error('right answer did not unlock');
-      const unlockMs = Date.now() - t0;
-      const b0 = await spendable(other!);
-      await receiveResilient(other!, tok);
-      expectEq('recipient delta', (await spendable(other!)) - b0, GIFT);
-      return unlockMs;
-    }, (ms) => `unlocked in ${ms}ms, claimed`);
+    const lockedUrl = await step(
+      'Create a locked gift (private, with hint)',
+      async () => {
+        const p = await sendService.prepare(mintUrl, GIFT);
+        const { gift, url } = await giftService.createGift(
+          p,
+          { theme: 'blessing', senderName: 'Yunus', message: 'For the one who remembers.' },
+          { delivery: 'link', lock: { answer: 'Lagos Island', hint: 'Where did we first meet?', mode: 'private' } },
+        );
+        const link = parseGiftUrl(url)!;
+        if (link.token) throw new Error('locked link must not contain the token');
+        if (!gift.lock || gift.lock.h !== 'Where did we first meet?') throw new Error('lock not stored with hint');
+        const again = parseGiftUrl(await giftService.getShareUrl((await giftRepository.get(gift.id))!))!;
+        if (again.lock?.c !== link.lock?.c) throw new Error('share-again link differs');
+        return url;
+      },
+      () => 'link holds ciphertext only; share-again rebuilt from storage',
+    );
+    await step(
+      'Wrong answer is refused (on-device scrypt timing)',
+      async () => {
+        const t0 = Date.now();
+        const tok = await unlockToken(parseGiftUrl(lockedUrl)!.lock!, 'Abuja');
+        if (tok !== null) throw new Error('wrong answer unlocked the gift');
+        return Date.now() - t0;
+      },
+      (ms) => `refused in ${ms}ms`,
+    );
+    await step(
+      `Right answer unlocks; separate wallet nets exactly ${GIFT}`,
+      async () => {
+        const t0 = Date.now();
+        const tok = await unlockToken(parseGiftUrl(lockedUrl)!.lock!, '  lagos island ');
+        if (!tok) throw new Error('right answer did not unlock');
+        const unlockMs = Date.now() - t0;
+        const b0 = await spendable(other!);
+        await receiveResilient(other!, tok);
+        expectEq('recipient delta', (await spendable(other!)) - b0, GIFT);
+        return unlockMs;
+      },
+      (ms) => `unlocked in ${ms}ms, claimed`,
+    );
 
     // 6c. Giveaway: first correct answer wins, second correct answer finds it claimed
-    await step('Giveaway: first correct answer wins, second is told it is gone', async () => {
-      const p = await sendService.prepare(mintUrl, 10);
-      const { url } = await giftService.createGift(
-        p,
-        { theme: 'celebration', message: 'First to answer wins!' },
-        { delivery: 'giveaway', lock: { answer: 'blue whale', hint: 'Largest animal ever', mode: 'giveaway' } },
-      );
-      const lock = parseGiftUrl(url)!.lock!;
-      if (lock.m !== 'giveaway') throw new Error('mode not giveaway');
-      const winnerToken = await unlockToken(lock, 'Blue Whale');
-      const latecomerToken = await unlockToken(lock, 'blue whale');
-      if (!winnerToken || !latecomerToken) throw new Error('correct answers did not unlock');
-      await receiveResilient(other!, winnerToken);
-      const latecomer = await createCocoManager({ dbName: 'selftest-latecomer.db', seedGetter: await testSeed('latecomer') });
-      try {
-        await latecomer.mint.addMint(mintUrl, { trusted: true });
-        const r = await latecomer.ops.receive.prepare({ token: latecomerToken });
-        await latecomer.ops.receive.execute(r.id);
-        throw new Error('second winner was paid too');
-      } catch (err) {
-        if ((err as Error).message === 'second winner was paid too') throw err;
-        return 'second claimant rejected';
-      } finally {
-        await latecomer.dispose().catch(() => {});
-      }
-    }, (m) => m);
+    await step(
+      'Giveaway: first correct answer wins, second is told it is gone',
+      async () => {
+        const p = await sendService.prepare(mintUrl, 10);
+        const { url, gift: giveaway } = await giftService.createGift(
+          p,
+          { theme: 'celebration', message: 'First to answer wins!' },
+          { delivery: 'giveaway', lock: { answer: 'blue whale', hint: 'Largest animal ever', mode: 'giveaway' } },
+        );
+        const lock = parseGiftUrl(url)!.lock!;
+        if (lock.m !== 'giveaway') throw new Error('mode not giveaway');
+        const winnerToken = await unlockToken(lock, 'Blue Whale');
+        const latecomerToken = await unlockToken(lock, 'blue whale');
+        if (!winnerToken || !latecomerToken) throw new Error('correct answers did not unlock');
+        await receiveResilient(other!, winnerToken);
+        // The sender sees the giveaway as claimed (used up), with no claimant identity.
+        expectEq(
+          'giveaway status',
+          await giftService.checkGiftStatus((await giftRepository.get(giveaway.id))!),
+          'claimed',
+        );
+        const latecomer = await createCocoManager({
+          dbName: 'selftest-latecomer.db',
+          seedGetter: await testSeed('latecomer'),
+        });
+        try {
+          await latecomer.mint.addMint(mintUrl, { trusted: true });
+          const r = await latecomer.ops.receive.prepare({ token: latecomerToken });
+          await latecomer.ops.receive.execute(r.id);
+          throw new Error('second winner was paid too');
+        } catch (err) {
+          if ((err as Error).message === 'second winner was paid too') throw err;
+          return 'sender sees it claimed; second claimant rejected';
+        } finally {
+          await latecomer.dispose().catch(() => {});
+        }
+      },
+      (m) => m,
+    );
 
     // 6d. Fundraiser: app organizes; a separate wallet and the app itself donate (P2PK-locked); app collects
     const fund = await step(

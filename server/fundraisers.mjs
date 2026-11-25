@@ -25,7 +25,10 @@ const clean = (s, max) =>
     : '';
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 const sameHash = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const normMint = (u) => String(u ?? '').replace(/\/+$/, '').toLowerCase();
+const normMint = (u) =>
+  String(u ?? '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
 
 export function createStore(file) {
   let data = { fundraisers: {} };
@@ -80,7 +83,8 @@ export function handleFundraisers(req, ctx) {
 
   // POST /api/fundraisers  (create)
   if (parts.length === 2 && req.method === 'POST') {
-    if (!allow(`create:${req.ip}`, 10)) return { status: 429, json: { error: 'Too many fundraisers created. Try later.' } };
+    if (!allow(`create:${req.ip}`, 10))
+      return { status: 429, json: { error: 'Too many fundraisers created. Try later.' } };
     const b = req.body ?? {};
     const title = clean(b.title, 60);
     const pubkey = typeof b.pubkey === 'string' ? b.pubkey.toLowerCase() : '';
@@ -116,7 +120,8 @@ export function handleFundraisers(req, ctx) {
 
   // POST /api/fundraisers/:id/donations  (donate)
   if (parts.length === 4 && parts[3] === 'donations' && req.method === 'POST') {
-    if (!allow(`donate:${req.ip}`, 30)) return { status: 429, json: { error: 'Too many donations right now. Try again shortly.' } };
+    if (!allow(`donate:${req.ip}`, 30))
+      return { status: 429, json: { error: 'Too many donations right now. Try again shortly.' } };
     const b = req.body ?? {};
     const token = typeof b.token === 'string' ? b.token.trim() : '';
     if (token.length < 20 || token.length > 40_000) return { status: 400, json: { error: 'Invalid donation.' } };
@@ -126,7 +131,8 @@ export function handleFundraisers(req, ctx) {
     } catch {
       return { status: 400, json: { error: 'Invalid donation.' } };
     }
-    if (normMint(meta.mint) !== mint) return { status: 400, json: { error: 'Donations must use this fundraiser’s mint.' } };
+    if (normMint(meta.mint) !== mint)
+      return { status: 400, json: { error: 'Donations must use this fundraiser’s mint.' } };
     if (meta.unit !== 'sat') return { status: 400, json: { error: 'Only sats are accepted.' } };
     // Every proof must be locked to this fundraiser's key, so nobody else can spend it.
     const lockedToUs = meta.incompleteProofs.every((p) => {
@@ -166,7 +172,9 @@ export function handleFundraisers(req, ctx) {
     if (!ownerOk(f, secret)) return { status: 403, json: { error: 'Not allowed.' } };
     return {
       status: 200,
-      json: { donations: f.donations.filter((d) => !d.collected).map((d) => ({ id: d.id, token: d.token, amount: d.amount })) },
+      json: {
+        donations: f.donations.filter((d) => !d.collected).map((d) => ({ id: d.id, token: d.token, amount: d.amount })),
+      },
     };
   }
   if (parts.length === 5 && parts[3] === 'inbox' && parts[4] === 'ack' && req.method === 'POST') {

@@ -16,6 +16,8 @@ export interface CreateGiftOptions {
   lock?: { answer: string; hint?: string; mode: LockMode };
 }
 
+let lastRefresh = 0;
+
 const OPEN_STATUSES: GiftStatus[] = ['preparing', 'ready', 'shared', 'unknown'];
 
 function statusFromOutcome(current: GiftStatus, outcome: SendOutcome | null): GiftStatus {
@@ -142,6 +144,25 @@ export const giftService = {
       await giftRepository.addEvent(gift.id, 'status_changed', { from: gift.status, to: status });
     }
     return status;
+  },
+
+  /**
+   * Ask the mint about every gift still waiting to be opened, so claimed
+   * gifts and giveaways show as used up. Throttled; safe to call on screen focus.
+   */
+  async refreshOpenGifts(): Promise<boolean> {
+    if (Date.now() - lastRefresh < 15_000) return false;
+    lastRefresh = Date.now();
+    const gifts = await giftRepository.list('sent');
+    const due = gifts.filter((g) => ['ready', 'shared', 'unknown'].includes(g.status) && g.delivery !== 'fundraiser');
+    let changed = false;
+    for (const g of due.slice(0, 25)) {
+      const before = g.status;
+      await this.checkGiftStatus(g).catch(() => null);
+      const after = await giftRepository.get(g.id);
+      if (after && after.status !== before) changed = true;
+    }
+    return changed;
   },
 
   async reclaimGift(gift: Gift): Promise<void> {

@@ -22,6 +22,8 @@ interface AppState {
   setBackupAcknowledged(): void;
   refreshBalance(): Promise<void>;
   refreshGifts(): Promise<void>;
+  /** Ask the mint which waiting gifts were opened (and who won giveaways), then refresh. */
+  syncGifts(): Promise<void>;
 }
 
 let unsubscribers: (() => void)[] = [];
@@ -107,6 +109,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
     async refreshGifts() {
       set({ gifts: await giftService.getGiftHistory() });
+    },
+
+    async syncGifts() {
+      if (get().status !== 'ready') return;
+      if (await giftService.refreshOpenGifts().catch(() => false)) await get().refreshGifts();
     },
   };
 });

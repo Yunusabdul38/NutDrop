@@ -35,11 +35,7 @@ export default function Preview() {
         />
       </Animated.View>
       <Animated.View entering={FadeInDown.delay(120).duration(350)}>
-        <GiftNote
-          message={message.trim() || undefined}
-          senderName={senderName}
-          style={styles.note}
-        />
+        <GiftNote message={message.trim() || undefined} senderName={senderName} style={styles.note} />
       </Animated.View>
     </Screen>
   );

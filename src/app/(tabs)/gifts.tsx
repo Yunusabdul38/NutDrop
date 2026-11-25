@@ -20,6 +20,7 @@ export default function Gifts() {
   useFocusEffect(
     useCallback(() => {
       void refreshGifts();
+      void useAppStore.getState().syncGifts();
     }, [refreshGifts]),
   );
 

@@ -1,6 +1,14 @@
 import type { GiftLock } from '../core/gifts/gift-lock';
 
-export const GIFT_THEMES = ['birthday', 'thank_you', 'celebration', 'happy', 'blessing', 'support', 'surprise'] as const;
+export const GIFT_THEMES = [
+  'birthday',
+  'thank_you',
+  'celebration',
+  'happy',
+  'blessing',
+  'support',
+  'surprise',
+] as const;
 export type GiftTheme = (typeof GIFT_THEMES)[number];
 
 /**

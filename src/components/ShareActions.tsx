@@ -58,7 +58,11 @@ export function ShareActions({ url, recipientName, onShared, qrFirst, shareMessa
 
   return (
     <View style={styles.wrap}>
-      <PrimaryButton label={shareLabel ?? (recipientName ? `Send to ${recipientName}` : 'Send the gift')} icon={Send} onPress={share} />
+      <PrimaryButton
+        label={shareLabel ?? (recipientName ? `Send to ${recipientName}` : 'Send the gift')}
+        icon={Send}
+        onPress={share}
+      />
       <View style={styles.row}>
         <PrimaryButton
           label={showQr ? 'Hide QR' : 'QR code'}

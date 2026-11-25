@@ -15,6 +15,7 @@
     "@scure/base": "^2.4.0",
     "@scure/bip39": "^2.4.0",
     "expo": "~58.0.26",
+    "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.8",
@@ -58,7 +59,8 @@
     "test": "vitest run --exclude 'tests/integration/**'",
     "test:integration": "vitest run tests/integration",
     "lint": "expo lint",
-    "server": "node --env-file=.env server/api-server.mjs"
+    "server": "node --env-file=.env server/api-server.mjs",
+    "web:export": "node --env-file=.env scripts/well-known.mjs && expo export --platform web"
   },
   "private": true,
   "optionalDependencies": {

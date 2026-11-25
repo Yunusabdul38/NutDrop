@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { DEFAULT_MINT_URL, GIFT_BASE_URL } from '../../config';
+import { DEFAULT_MINT_URL, SITE_URL } from '../../config';
 import type { Gift, GiftTheme } from '../../types/gift';
 import { randomId } from '../../utils/id';
 import { getCoco } from '../cashu/cashu-client';
@@ -27,7 +27,7 @@ import { fundraiserRepository, type OwnedFundraiser } from './fundraiser-reposit
 const secretKey = (id: string) => `nutdrop.fund.secret.${id}`;
 
 export function fundraiserUrl(id: string): string {
-  return `${GIFT_BASE_URL}/fund/${id}`;
+  return `${SITE_URL}/fund/${id}`;
 }
 
 export const fundraiserService = {

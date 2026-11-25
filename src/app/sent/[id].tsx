@@ -51,10 +51,20 @@ export default function SentGift() {
 
   useEffect(() => {
     let cancelled = false;
-    loadGiftView(id).then((view) => {
+    loadGiftView(id).then(async (view) => {
       if (cancelled) return;
       setGift(view.gift);
       setUrl(view.url);
+      // Ask the mint as soon as the screen opens, so a claimed gift or giveaway shows as used up.
+      const g = view.gift;
+      if (g && g.delivery !== 'fundraiser' && OUTSTANDING.includes(g.status)) {
+        await giftService.checkGiftStatus(g).catch(() => null);
+        if (cancelled) return;
+        const next = await loadGiftView(id);
+        if (cancelled) return;
+        setGift(next.gift);
+        setUrl(next.url);
+      }
     });
     return () => {
       cancelled = true;
@@ -128,6 +138,13 @@ export default function SentGift() {
       ) : null}
       {error ? <Notice tone="warning">{error}</Notice> : null}
 
+      {gift.delivery === 'giveaway' ? (
+        <Notice tone={gift.status === 'claimed' ? 'success' : 'info'} title="Giveaway">
+          {gift.status === 'claimed'
+            ? 'Someone cracked the code and claimed it. This giveaway is used up and can’t be claimed again.'
+            : 'Not claimed yet. The first correct answer wins it.'}
+        </Notice>
+      ) : null}
       {donation ? (
         <Notice tone={gift.status === 'ready' ? 'warning' : 'info'} title="Donation">
           {gift.status === 'ready'
@@ -153,7 +170,7 @@ export default function SentGift() {
         {OUTSTANDING.includes(gift.status) && !donation ? (
           <>
             <PrimaryButton
-              label="Check if it was opened"
+              label={gift.delivery === 'giveaway' ? 'Check if it was claimed' : 'Check if it was opened'}
               icon={RefreshCw}
               variant="secondary"
               onPress={check}

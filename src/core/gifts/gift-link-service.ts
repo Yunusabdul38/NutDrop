@@ -1,6 +1,6 @@
 import { base64urlnopad } from '@scure/base';
 import { z } from 'zod';
-import { GIFT_BASE_URL } from '../../config';
+import { SITE_URL } from '../../config';
 import type { GiftPresentation } from '../../types/gift';
 import { lockSchema, type GiftLock } from './gift-lock';
 import { giftPresentationSchema } from './gift-validation';
@@ -71,7 +71,7 @@ export function decodeGiftPayload(fragment: string): GiftLinkPayload | null {
   }
 }
 
-export function buildGiftUrl(giftId: string, payload: GiftLinkPayload, baseUrl = GIFT_BASE_URL): string {
+export function buildGiftUrl(giftId: string, payload: GiftLinkPayload, baseUrl = SITE_URL): string {
   if (!GIFT_ID_RE.test(giftId)) throw new Error('Invalid gift id');
   return `${baseUrl}/gift/${giftId}#${encodeGiftPayload(payload)}`;
 }

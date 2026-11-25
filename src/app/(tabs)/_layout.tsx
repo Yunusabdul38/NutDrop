@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { Gift, House, Settings2, type LucideIcon } from 'lucide-react-native';
+import { Gift, HandCoins, House, Settings2, type LucideIcon } from 'lucide-react-native';
 import type { ColorValue } from 'react-native';
 import { useAppStore } from '../../state/app-store';
 import { colors, fonts } from '../../theme';
@@ -30,6 +30,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="home" options={{ title: 'Home', tabBarIcon: icon(House) }} />
       <Tabs.Screen name="gifts" options={{ title: 'Gifts', tabBarIcon: icon(Gift) }} />
+      <Tabs.Screen name="fundraisers" options={{ title: 'Fundraisers', tabBarIcon: icon(HandCoins) }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon(Settings2) }} />
     </Tabs>
   );
