@@ -7,7 +7,6 @@ import QRCode from 'react-native-qrcode-svg';
 import { Notice } from '../components/Notice';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { Screen } from '../components/Screen';
-import { IS_TEST_MINT } from '../config';
 import { NutDropError } from '../core/cashu/errors';
 import { walletService } from '../core/cashu/wallet-service';
 import { useAppStore } from '../state/app-store';
@@ -71,12 +70,6 @@ export default function TopUp() {
         ) : null
       }
     >
-      {IS_TEST_MINT ? (
-        <Notice tone="warning" title="Test sats">
-          This is a test mint. The invoice is paid automatically and the sats have no real value.
-        </Notice>
-      ) : null}
-
       {phase === 'pick' || phase === 'error' ? (
         <>
           <Text style={styles.label}>How much would you like to add?</Text>

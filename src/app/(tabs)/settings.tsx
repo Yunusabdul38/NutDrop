@@ -4,7 +4,6 @@ import { ChevronRight, FlaskConical, Info, KeyRound, Landmark, type LucideIcon }
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Notice } from '../../components/Notice';
-import { IS_TEST_MINT } from '../../config';
 import { walletService } from '../../core/cashu/wallet-service';
 import { colors, fonts, radius, space, type } from '../../theme';
 
@@ -55,10 +54,8 @@ export default function Settings() {
         <View style={styles.group}>
           <Row icon={Landmark} title="Mint" value={walletService.getMintUrl().replace(/^https?:\/\//, '')} last />
         </View>
-        <Notice tone={IS_TEST_MINT ? 'warning' : 'info'} title={IS_TEST_MINT ? 'Test mode' : 'About mints'}>
-          {IS_TEST_MINT
-            ? 'You are using a test mint. Its sats have no real value — perfect for trying NutDrop.'
-            : 'Your sats are ecash issued by this mint. Only use mints you trust.'}
+        <Notice tone="info" title="About mints">
+          Your sats are ecash issued by this mint. Only use mints you trust.
         </Notice>
 
         {__DEV__ ? (

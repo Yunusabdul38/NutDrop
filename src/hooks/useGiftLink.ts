@@ -26,12 +26,9 @@ export function useGiftLink(giftId: string): GiftLinkState {
       if (cancelled) return;
       const parsed = url ? parseGiftUrl(url) : null;
       if (parsed && parsed.giftId === giftId) {
-        setState({
-          status: 'ok',
-          token: parsed.token,
-          presentation: parsed.presentation,
-          giftAmount: parsed.giftAmount,
-        });
+        // Pass the whole payload through: open gifts carry `token`, locked gifts carry `lock`.
+        const { giftId: _id, ...payload } = parsed;
+        setState({ status: 'ok', ...payload });
       } else setState({ status: 'invalid' });
     })();
     return () => {

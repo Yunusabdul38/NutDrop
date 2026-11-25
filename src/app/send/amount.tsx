@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   display: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 140 },
-  amount: { fontFamily: fonts.serif, fontSize: 84, lineHeight: 92, letterSpacing: -2, color: colors.ink },
+  amount: { fontFamily: fonts.serif, fontSize: 72, lineHeight: 80, letterSpacing: -2, color: colors.ink },
   placeholder: { color: colors.lineStrong },
   unit: { fontFamily: fonts.sansSemibold, fontSize: 16, color: colors.ink2, marginTop: -4 },
   balance: { marginTop: space.sm },

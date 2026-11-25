@@ -15,7 +15,7 @@ import { useDraftStore } from '../../state/draft-store';
 import { colors, giftThemes, space, type } from '../../theme';
 
 export default function Success() {
-  const { result, amount, recipientName, theme } = useDraftStore();
+  const { result, amount, recipientName, theme, delivery, recipientEmail, lockEnabled } = useDraftStore();
   const refreshGifts = useAppStore((s) => s.refreshGifts);
 
   useEffect(() => {
@@ -25,6 +25,25 @@ export default function Success() {
   if (!result) return <Redirect href="/home" />;
 
   const name = recipientName.trim() || undefined;
+  const locked = delivery === 'giveaway' || lockEnabled;
+  const copy =
+    delivery === 'giveaway'
+      ? {
+          overline: 'Giveaway live',
+          title: 'Your giveaway is ready.',
+          body: 'Post the link or QR code anywhere. The first person to crack the code wins.',
+        }
+      : delivery === 'email' && result.emailed
+        ? {
+            overline: 'Sent',
+            title: `On its way to ${recipientEmail.trim()}.`,
+            body: 'They’ll get an email with a link to open their gift. You can also share it yourself.',
+          }
+        : {
+            overline: 'Wrapped and ready',
+            title: name ? `Your gift for ${name} is ready.` : 'Your gift is ready.',
+            body: 'Send the link however you like. They’ll open it with a tap.',
+          };
   const markShared = async () => {
     const gift = await giftService.getGift(result.giftId);
     if (gift) await giftService.markShared(gift);
@@ -39,13 +58,31 @@ export default function Success() {
             <GiftCard theme={theme} amount={amount} recipientName={name} />
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(150).duration(400)} style={styles.copy}>
-            <Text style={type.overline}>Wrapped and ready</Text>
-            <Text style={styles.title}>{name ? `Your gift for ${name} is ready.` : 'Your gift is ready.'}</Text>
-            <Text style={type.body}>Send the link however you like. They’ll open it with a tap.</Text>
+            <Text style={type.overline}>{copy.overline}</Text>
+            <Text style={styles.title}>{copy.title}</Text>
+            <Text style={type.body}>{copy.body}</Text>
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(280).duration(400)} style={styles.actions}>
-            <ShareActions url={result.url} recipientName={name} onShared={markShared} />
-            <Notice tone="warning">Anyone with this link can open the gift. Share it privately.</Notice>
+            {delivery === 'email' && result.emailed === false ? (
+              <Notice tone="danger" title="The email didn’t go out">
+                {`${result.emailError ?? 'We couldn’t send the email.'} Your gift is safe. Share the link another way.`}
+              </Notice>
+            ) : null}
+            <ShareActions
+              url={result.url}
+              recipientName={name}
+              onShared={markShared}
+              qrFirst={delivery === 'giveaway'}
+            />
+            {locked && delivery !== 'giveaway' ? (
+              <Notice tone="info">Don’t share the answer. Their hint travels with the link.</Notice>
+            ) : (
+              <Notice tone="warning">
+                {delivery === 'giveaway'
+                  ? 'Anyone can try. The first correct answer claims the whole gift.'
+                  : 'Anyone with this link can open the gift. Share it privately.'}
+              </Notice>
+            )}
             <PrimaryButton label="Done" variant="ghost" onPress={() => router.dismissTo('/home')} />
           </Animated.View>
         </ScrollView>

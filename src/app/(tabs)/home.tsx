@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GiftListItem } from '../../components/GiftListItem';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useAppStore } from '../../state/app-store';
+import { IS_TEST_MINT } from '../../config';
 import { useDraftStore } from '../../state/draft-store';
 import { colors, fonts, radius, space, type } from '../../theme';
 import { formatSats } from '../../utils/amount';
@@ -45,7 +46,13 @@ export default function Home() {
       >
         <View style={styles.header}>
           <Text style={styles.brand}>NutDrop</Text>
-          <Text style={type.caption}>{greeting()}</Text>
+          {IS_TEST_MINT ? (
+            <View style={styles.testTag} accessibilityLabel="Test mode: these sats have no real value">
+              <Text style={styles.testTagText}>Test mode</Text>
+            </View>
+          ) : (
+            <Text style={type.caption}>{greeting()}</Text>
+          )}
         </View>
 
         <View style={styles.balanceBlock}>
@@ -131,9 +138,17 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.lg, paddingBottom: space.xl, width: '100%', maxWidth: 520, alignSelf: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md },
   brand: { fontFamily: fonts.serif, fontSize: 26, color: colors.ink },
+  testTag: {
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  testTagText: { fontFamily: fonts.sansSemibold, fontSize: 12, color: colors.ink2, letterSpacing: 0.3 },
   balanceBlock: { paddingTop: space.lg, paddingBottom: space.lg, gap: 4 },
   balanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  balance: { fontFamily: fonts.serif, fontSize: 72, lineHeight: 78, letterSpacing: -1.5, color: colors.ink },
+  balance: { fontFamily: fonts.serif, fontSize: 64, lineHeight: 70, letterSpacing: -1.5, color: colors.ink },
   unit: { fontFamily: fonts.sansSemibold, fontSize: 18, color: colors.ink2 },
   actions: { flexDirection: 'row', gap: space.sm + 2 },
   addBtn: { paddingHorizontal: space.lg },

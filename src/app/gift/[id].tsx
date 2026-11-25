@@ -9,6 +9,8 @@ import {
   CircleAlert,
   Copy,
   Heart,
+  KeyRound,
+  LockKeyhole,
   Landmark,
   MailOpen,
   RefreshCw,
@@ -19,8 +21,15 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react-native';
-import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
 import { Confetti } from '../../components/Confetti';
 import { GiftCard, GiftNote } from '../../components/GiftCard';
 import { GiftEnvelope } from '../../components/GiftEnvelope';
@@ -32,6 +41,7 @@ import { inspectToken, type PreparedReceive, type TokenInfo } from '../../core/c
 import { walletService } from '../../core/cashu/wallet-service';
 import { claimService } from '../../core/gifts/claim-service';
 import { displayGiftAmount } from '../../core/gifts/gift-link-service';
+import { unlockToken, type GiftLock } from '../../core/gifts/gift-lock';
 import { secureStorage } from '../../core/security/secure-storage';
 import { clearGiftFragment, useGiftLink } from '../../hooks/useGiftLink';
 import { useAppStore } from '../../state/app-store';
@@ -40,6 +50,7 @@ import { formatSats } from '../../utils/amount';
 
 type Phase =
   | 'closed' // envelope
+  | 'locked' // code-locked: answer the question to unlock
   | 'revealed' // gift card + Claim
   | 'choose' // no wallet yet: claim with NutDrop vs. other wallet
   | 'external' // show token for another Cashu wallet
@@ -68,17 +79,20 @@ export default function ClaimGift() {
   const [received, setReceived] = useState(0);
   const [alreadyMine, setAlreadyMine] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** Token recovered from a code-locked link after the right answer. */
+  const [unlockedToken, setUnlockedToken] = useState<string | null>(null);
 
+  const linkToken = link.status === 'ok' ? (link.token ?? unlockedToken) : null;
   const info: TokenInfo | null = useMemo(() => {
-    if (link.status !== 'ok') return null;
+    if (link.status !== 'ok' || !linkToken) return null;
     try {
-      const t = inspectToken(link.token);
+      const t = inspectToken(linkToken);
       // Show what the recipient nets. The link hint can only lower the token's real value.
       return { ...t, amount: displayGiftAmount(t.amount, link.giftAmount) };
     } catch {
       return null;
     }
-  }, [link]);
+  }, [link, linkToken]);
 
   // If this device already claimed this exact link, say so instead of re-claiming.
   // DEV-ONLY: the UI tour switches phases via a route param (it cannot tap).
@@ -101,7 +115,8 @@ export default function ClaimGift() {
     );
   }
 
-  if (link.status === 'invalid' || !info) {
+  // A locked link has no token until unlocked; it is only invalid if its token, once known, is bad.
+  if (link.status === 'invalid' || (linkToken && !info)) {
     return (
       <Screen
         contentStyle={styles.centered}
@@ -120,7 +135,10 @@ export default function ClaimGift() {
     );
   }
 
-  const { token, presentation } = link;
+  const { presentation, lock } = link;
+  const token = linkToken ?? '';
+  const isLocked = !!lock && !unlockedToken;
+  const shownAmount = info?.amount ?? link.giftAmount ?? 0;
   const theme = giftThemes[presentation.theme];
 
   const fail = (err: unknown) => {
@@ -176,6 +194,7 @@ export default function ClaimGift() {
   const trustAndClaim = async () => {
     setPhase('claiming');
     try {
+      if (!info) throw new NutDropError('invalid_token', friendlyMessage.invalid_token);
       await walletService.trustMint(info.mintUrl);
       await runClaim();
     } catch (err) {
@@ -202,11 +221,26 @@ export default function ClaimGift() {
   const cardEl = (
     <GiftCard
       theme={presentation.theme}
-      amount={info.amount}
+      amount={shownAmount}
       senderName={presentation.senderName}
       recipientName={presentation.recipientName}
     />
   );
+
+  if (phase === 'locked' && lock) {
+    return (
+      <Screen background={page}>
+        <UnlockPanel
+          lock={lock}
+          card={cardEl}
+          onUnlocked={(t) => {
+            setUnlockedToken(t);
+            setPhase('revealed');
+          }}
+        />
+      </Screen>
+    );
+  }
 
   if (phase === 'closed') {
     return (
@@ -227,7 +261,7 @@ export default function ClaimGift() {
         </Animated.View>
         <GiftEnvelope
           theme={presentation.theme}
-          onOpened={() => setPhase('revealed')}
+          onOpened={() => setPhase(isLocked ? 'locked' : 'revealed')}
           autoOpenAfterMs={__DEV__ && devAutoOpen ? Number(devAutoOpen) : undefined}
           slowMotion={__DEV__ && devSlowMo ? Number(devSlowMo) : undefined}
         />
@@ -255,7 +289,7 @@ export default function ClaimGift() {
             <Animated.View entering={FadeInDown.delay(150).duration(400)} style={styles.successCopy}>
               <Text style={type.overline}>Received</Text>
               <View style={styles.amountRow}>
-                <Text style={styles.successAmount}>+{formatSats(received || info.amount)}</Text>
+                <Text style={styles.successAmount}>+{formatSats(received || shownAmount)}</Text>
                 <Text style={styles.successUnit}>sats</Text>
               </View>
               <Text style={[type.body, styles.centerText]}>
@@ -287,7 +321,7 @@ export default function ClaimGift() {
           ) : (
             <>
               <PrimaryButton
-                label={`Claim ${formatSats(info.amount)} sats`}
+                label={`Claim ${formatSats(shownAmount)} sats`}
                 icon={ArrowDownToLine}
                 onPress={onClaimPressed}
               />
@@ -369,8 +403,8 @@ export default function ClaimGift() {
           ))}
         </View>
         <View style={styles.panel}>
-          <Detail label="Amount" value={`${formatSats(info.amount)} sats`} />
-          <Detail label="Issued by" value={info.mintUrl.replace(/^https?:\/\//, '')} />
+          <Detail label="Amount" value={`${formatSats(shownAmount)} sats`} />
+          <Detail label="Issued by" value={(info?.mintUrl ?? '').replace(/^https?:\/\//, '')} />
         </View>
         <Notice tone="warning" title="The token is cash">
           Anyone who gets it can spend it. Paste it straight into your wallet and don’t share it.
@@ -398,7 +432,7 @@ export default function ClaimGift() {
           only continue if you trust the sender.
         </Text>
         <View style={styles.panel}>
-          <Detail label="Mint" value={info.mintUrl.replace(/^https?:\/\//, '')} />
+          <Detail label="Mint" value={(info?.mintUrl ?? '').replace(/^https?:\/\//, '')} />
         </View>
       </Screen>
     );
@@ -487,7 +521,138 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Code-locked gift: show the hint, take an answer, decrypt on the device. */
+function UnlockPanel({
+  lock,
+  card,
+  onUnlocked,
+}: {
+  lock: GiftLock;
+  card: React.ReactNode;
+  onUnlocked: (token: string) => void;
+}) {
+  const [answer, setAnswer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState(0);
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
+  const giveaway = lock.m === 'giveaway';
+
+  const tryUnlock = async () => {
+    if (!answer.trim() || busy) return;
+    setBusy(true);
+    const token = await unlockToken(lock, answer);
+    setBusy(false);
+    if (token) {
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      onUnlocked(token);
+      return;
+    }
+    setWrong((n) => n + 1);
+    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+    shake.set(
+      withSequence(
+        withTiming(-10, { duration: 50 }),
+        withTiming(10, { duration: 50 }),
+        withTiming(-6, { duration: 50 }),
+        withTiming(0, { duration: 50 }),
+      ),
+    );
+  };
+
+  return (
+    <View style={styles.unlock}>
+      <View style={styles.lockedCard}>
+        {card}
+        <View style={styles.lockBadge}>
+          <LockKeyhole size={16} color={colors.paper} strokeWidth={2.2} />
+          <Text style={styles.lockBadgeText}>{giveaway ? 'Giveaway' : 'Locked'}</Text>
+        </View>
+      </View>
+      <Text style={styles.heading}>{giveaway ? 'Crack the code to win it' : 'Answer to unlock'}</Text>
+      {lock.h ? (
+        <View style={styles.hintBox}>
+          <Text style={type.overline}>Hint</Text>
+          <Text style={styles.hintText}>{lock.h}</Text>
+        </View>
+      ) : null}
+      <Animated.View style={shakeStyle}>
+        <TextInput
+          value={answer}
+          onChangeText={setAnswer}
+          placeholder="Your answer"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="go"
+          onSubmitEditing={tryUnlock}
+          style={[styles.answer, wrong > 0 && styles.answerWrong]}
+          accessibilityLabel="Your answer"
+        />
+      </Animated.View>
+      {busy ? (
+        <Text style={[type.caption, styles.centerText]} accessibilityLiveRegion="polite">
+          This takes a few seconds. It’s what keeps guessers out.
+        </Text>
+      ) : null}
+      {wrong > 0 ? (
+        <Text style={styles.wrongText} accessibilityLiveRegion="polite">
+          Not quite. Try again{wrong > 2 ? ' — case and spaces don’t matter' : ''}.
+        </Text>
+      ) : null}
+      <PrimaryButton
+        label={busy ? 'Checking your answer…' : 'Unlock'}
+        icon={KeyRound}
+        onPress={tryUnlock}
+        loading={busy}
+      />
+      <Text style={[type.caption, styles.centerText]}>
+        {giveaway
+          ? 'Anyone with this link can try. The first correct answer claims it.'
+          : 'Your answer is checked on this device. Nothing is sent anywhere.'}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  unlock: { gap: space.md },
+  lockedCard: { marginBottom: space.sm },
+  lockBadge: {
+    position: 'absolute',
+    top: -10,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.ink,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  lockBadgeText: { fontFamily: fonts.sansSemibold, fontSize: 13, color: colors.paper },
+  hintBox: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    padding: space.md,
+    gap: 4,
+  },
+  hintText: { fontFamily: fonts.serifItalic, fontSize: 21, lineHeight: 27, color: colors.ink },
+  answer: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 18,
+    color: colors.ink,
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.ink,
+    paddingHorizontal: space.md,
+    paddingVertical: 15,
+  },
+  answerWrong: { borderColor: colors.danger },
+  wrongText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: colors.danger, marginTop: -space.xs },
   flex: { flex: 1 },
   centered: { justifyContent: 'center' },
   centerText: { textAlign: 'center' },

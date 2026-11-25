@@ -1,4 +1,6 @@
-export const GIFT_THEMES = ['birthday', 'thank_you', 'celebration', 'surprise'] as const;
+import type { GiftLock } from '../core/gifts/gift-lock';
+
+export const GIFT_THEMES = ['birthday', 'thank_you', 'celebration', 'happy', 'blessing', 'support', 'surprise'] as const;
 export type GiftTheme = (typeof GIFT_THEMES)[number];
 
 /**
@@ -35,6 +37,15 @@ export interface Gift {
    * For received gifts: receive operation id. Never the raw token.
    */
   tokenReference: string;
+  /** How it was sent. Absent on gifts created before delivery modes existed. */
+  delivery?: 'link' | 'email' | 'giveaway';
+  /** For emailed gifts. Stays on this device. */
+  recipientEmail?: string;
+  /**
+   * For code-locked gifts: the encrypted lock (ciphertext + salt + hint), so the
+   * link can be shared again. The answer itself is never stored.
+   */
+  lock?: GiftLock;
 }
 
 /** Non-secret presentation data that travels with a gift link. */

@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { GiftLock } from '../gifts/gift-lock';
 import type { Gift, GiftDirection, GiftStatus } from '../../types/gift';
 import { randomId } from '../../utils/id';
 import { getAppDatabase } from './database';
@@ -19,6 +20,9 @@ interface GiftRow {
   updated_at: number;
   claimed_at: number | null;
   token_reference: string;
+  delivery: string | null;
+  recipient_email: string | null;
+  lock_json: string | null;
 }
 
 const rowToGift = (r: GiftRow): Gift => ({
@@ -36,6 +40,9 @@ const rowToGift = (r: GiftRow): Gift => ({
   updatedAt: r.updated_at,
   claimedAt: r.claimed_at ?? undefined,
   tokenReference: r.token_reference,
+  delivery: (r.delivery as Gift['delivery']) ?? undefined,
+  recipientEmail: r.recipient_email ?? undefined,
+  lock: r.lock_json ? (JSON.parse(r.lock_json) as GiftLock) : undefined,
 });
 
 let db: SQLiteDatabase | null = null;
@@ -75,15 +82,28 @@ export const giftRepository: GiftRepository = {
       );
       CREATE INDEX IF NOT EXISTS idx_gift_events_gift ON gift_events(gift_id);
     `);
+    // Versioned migrations (PRAGMA user_version).
+    const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    let version = row?.user_version ?? 0;
+    if (version < 1) {
+      await db.execAsync(`
+        ALTER TABLE gifts ADD COLUMN delivery TEXT;
+        ALTER TABLE gifts ADD COLUMN recipient_email TEXT;
+        ALTER TABLE gifts ADD COLUMN lock_json TEXT;
+        PRAGMA user_version = 1;
+      `);
+      version = 1;
+    }
   },
 
   async upsert(g) {
     await requireDb().runAsync(
       `INSERT INTO gifts (id, direction, amount, unit, sender_name, recipient_name, message, theme, mint_url,
-         status, created_at, updated_at, claimed_at, token_reference)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         status, created_at, updated_at, claimed_at, token_reference, delivery, recipient_email, lock_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at,
-         claimed_at = excluded.claimed_at, amount = excluded.amount, token_reference = excluded.token_reference`,
+         claimed_at = excluded.claimed_at, amount = excluded.amount, token_reference = excluded.token_reference,
+         delivery = excluded.delivery, recipient_email = excluded.recipient_email, lock_json = excluded.lock_json`,
       [
         g.id,
         g.direction,
@@ -99,6 +119,9 @@ export const giftRepository: GiftRepository = {
         g.updatedAt,
         g.claimedAt ?? null,
         g.tokenReference,
+        g.delivery ?? null,
+        g.recipientEmail ?? null,
+        g.lock ? JSON.stringify(g.lock) : null,
       ],
     );
   },

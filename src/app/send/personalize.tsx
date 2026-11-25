@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { GiftCard } from '../../components/GiftCard';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
@@ -15,6 +15,9 @@ const SUGGESTIONS: Record<string, string> = {
   birthday: 'Happy birthday! Hope this brings a smile to your face.',
   thank_you: 'Thank you so much — this is just a little something from me.',
   celebration: 'Congratulations! You earned this.',
+  happy: 'Thinking of you. Hope this makes you smile.',
+  blessing: 'Wishing you every blessing. You deserve good things.',
+  support: 'Sending a little support your way. I’m with you.',
   surprise: 'Just because you’re wonderful.',
 };
 
@@ -60,7 +63,7 @@ function Field({
 }
 
 export default function Personalize() {
-  const { recipientName, senderName, message, theme, amount, set } = useDraftStore();
+  const { recipientName, senderName, anonymous, message, theme, amount, set } = useDraftStore();
   const messageLen = textLength(message);
   const tooLong = messageLen > MESSAGE_MAX_LENGTH;
 
@@ -69,9 +72,9 @@ export default function Personalize() {
       edges={['bottom']}
       footer={
         <PrimaryButton
-          label="Preview gift"
+          label="Continue"
           iconRight={ArrowRight}
-          onPress={() => router.push('/send/preview')}
+          onPress={() => router.push('/send/delivery')}
           disabled={tooLong}
         />
       }
@@ -102,18 +105,47 @@ export default function Personalize() {
           <Text style={styles.suggest}>Use this message</Text>
         </Pressable>
       ) : null}
-      <Field
-        label="From"
-        value={senderName}
-        onChangeText={(v) => set({ senderName: v })}
-        placeholder="Your name (optional)"
-        maxLength={NAME_MAX_LENGTH}
-      />
+      {!anonymous ? (
+        <Field
+          label="From"
+          value={senderName}
+          onChangeText={(v) => set({ senderName: v })}
+          placeholder="Your name"
+          maxLength={NAME_MAX_LENGTH}
+        />
+      ) : null}
+      <Pressable
+        onPress={() => set({ anonymous: !anonymous })}
+        style={styles.anonRow}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: anonymous }}
+      >
+        <View style={styles.flex}>
+          <Text style={type.label}>Send anonymously</Text>
+          <Text style={type.caption}>They’ll see “A gift from someone”. Your name never leaves this phone.</Text>
+        </View>
+        <Switch
+          value={anonymous}
+          onValueChange={(v) => set({ anonymous: v })}
+          trackColor={{ true: colors.ink, false: colors.line }}
+          thumbColor={colors.surface}
+          ios_backgroundColor={colors.line}
+        />
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  anonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
   preview: { marginBottom: space.lg, paddingHorizontal: space.lg },
   field: { marginBottom: space.md },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.sm },

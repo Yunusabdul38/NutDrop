@@ -14,11 +14,13 @@ interface Props {
   recipientName?: string;
   /** Called after any share action so the gift can move to `shared`. */
   onShared?: () => void;
+  /** Show the QR code straight away (giveaways). */
+  qrFirst?: boolean;
 }
 
 /** Share sheet, QR and copy. Always shares the gift URL, never a bare token. */
-export function ShareActions({ url, recipientName, onShared }: Props) {
-  const [showQr, setShowQr] = useState(false);
+export function ShareActions({ url, recipientName, onShared, qrFirst }: Props) {
+  const [showQr, setShowQr] = useState(!!qrFirst);
   const [copied, setCopied] = useState(false);
 
   const share = async () => {

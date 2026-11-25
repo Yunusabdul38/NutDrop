@@ -47,7 +47,7 @@ export function GiftCard({ theme, amount, recipientName, senderName, message, ba
       {bare || !w ? null : (
         <>
           <View>
-            <Text style={[styles.wordmark, { color: t.ink, fontSize: 22 * k, lineHeight: 26 * k }]}>NutDrop</Text>
+            <Text style={[styles.wordmark, { color: t.ink, fontSize: 20 * k, lineHeight: 24 * k }]}>NutDrop</Text>
             <Text
               style={[
                 styles.kind,
@@ -62,7 +62,7 @@ export function GiftCard({ theme, amount, recipientName, senderName, message, ba
               {recipientName ? `For ${recipientName}` : 'A gift for you'}
             </Text>
             <View style={[styles.amountRow, { gap: 6 * k }]}>
-              <Text style={[styles.amount, { color: t.ink, fontSize: 56 * k, lineHeight: 60 * k }]} numberOfLines={1}>
+              <Text style={[styles.amount, { color: t.ink, fontSize: 46 * k, lineHeight: 52 * k }]} numberOfLines={1}>
                 {formatSats(amount)}
               </Text>
               <Text style={[styles.unit, { color: t.ink, fontSize: 16 * k }]}>sats</Text>
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     ...shadow.soft,
   },
-  noteText: { fontFamily: fonts.serifItalic, fontSize: 22, lineHeight: 29, color: colors.ink },
+  noteText: { fontFamily: fonts.serifItalic, fontSize: 20, lineHeight: 27, color: colors.ink },
   sign: { fontFamily: fonts.sansSemibold, fontSize: 14, color: colors.ink2, marginTop: space.md },
   thumb: { borderRadius: 8, overflow: 'hidden' },
 });

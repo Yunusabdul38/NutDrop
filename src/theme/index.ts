@@ -25,12 +25,12 @@ export const colors = {
 } as const;
 
 export const fonts = {
-  serif: 'InstrumentSerif_400Regular',
-  serifItalic: 'InstrumentSerif_400Regular_Italic',
-  sans: 'Manrope_500Medium',
-  sansRegular: 'Manrope_400Regular',
-  sansSemibold: 'Manrope_600SemiBold',
-  sansBold: 'Manrope_700Bold',
+  serif: 'DMSerifDisplay_400Regular',
+  serifItalic: 'DMSerifDisplay_400Regular_Italic',
+  sans: 'Outfit_500Medium',
+  sansRegular: 'Outfit_400Regular',
+  sansSemibold: 'Outfit_600SemiBold',
+  sansBold: 'Outfit_700Bold',
 } as const;
 
 export const radius = { xs: 8, sm: 12, md: 16, lg: 22, xl: 28, pill: 999 } as const;
@@ -38,11 +38,11 @@ export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
 /** Type scale. Never set fontWeight with custom fonts: pick the family instead. */
 export const type = {
-  display: { fontFamily: fonts.serif, fontSize: 48, lineHeight: 52, letterSpacing: -0.5, color: colors.ink },
-  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, letterSpacing: -0.3, color: colors.ink },
+  display: { fontFamily: fonts.serif, fontSize: 42, lineHeight: 46, letterSpacing: -0.6, color: colors.ink },
+  title: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 35, letterSpacing: -0.3, color: colors.ink },
   heading: { fontFamily: fonts.sansSemibold, fontSize: 17, lineHeight: 22, color: colors.ink },
-  body: { fontFamily: fonts.sansRegular, fontSize: 15.5, lineHeight: 23, color: colors.ink2 },
-  bodyStrong: { fontFamily: fonts.sansSemibold, fontSize: 15.5, lineHeight: 23, color: colors.ink },
+  body: { fontFamily: fonts.sansRegular, fontSize: 16, lineHeight: 23, color: colors.ink2 },
+  bodyStrong: { fontFamily: fonts.sansSemibold, fontSize: 16, lineHeight: 23, color: colors.ink },
   label: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 18, color: colors.ink },
   caption: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 18, color: colors.muted },
   overline: {
@@ -117,6 +117,36 @@ export const giftThemes: Record<GiftTheme, GiftThemeStyle> = {
     accent2: '#8E9BD6',
     page: '#E5E6EE',
     confetti: ['#1B2140', '#E2B94B', '#8E9BD6', '#F5EEDC'],
+  },
+  happy: {
+    label: 'Make them smile',
+    tagline: 'A little joy, no occasion needed',
+    background: '#D85A78',
+    ink: '#FFF3F1',
+    accent: '#FBE38B',
+    accent2: '#FFD3DB',
+    page: '#F5E3E6',
+    confetti: ['#D85A78', '#FBE38B', '#FFD3DB', '#16130F'],
+  },
+  blessing: {
+    label: 'Blessing',
+    tagline: 'Wishing them well',
+    background: '#0F5C63',
+    ink: '#EFF7F2',
+    accent: '#F3D9A4',
+    accent2: '#9FD3C7',
+    page: '#E1ECEB',
+    confetti: ['#0F5C63', '#F3D9A4', '#9FD3C7', '#EFF7F2'],
+  },
+  support: {
+    label: 'Support',
+    tagline: 'Help, donate, stand with them',
+    background: '#5B2A5E',
+    ink: '#FBEFF6',
+    accent: '#E7A5C8',
+    accent2: '#F6C546',
+    page: '#EBE2EC',
+    confetti: ['#5B2A5E', '#E7A5C8', '#F6C546', '#FBEFF6'],
   },
   surprise: {
     label: 'Just because',

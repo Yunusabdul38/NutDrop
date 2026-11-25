@@ -84,10 +84,10 @@ describe('two-wallet gift (live test mint)', () => {
 
     // Recipient
     const parsed = parseGiftUrl(url)!;
-    const meta = getTokenMetadata(parsed.token);
+    const meta = getTokenMetadata(parsed.token!);
     expect(displayGiftAmount(meta.amount.toNumber(), parsed.giftAmount)).toBe(gift);
 
-    const done = await claim(bob, parsed.token);
+    const done = await claim(bob, parsed.token!);
     expect(done.state).toBe('finalized');
     expect(await spendable(bob)).toBe(gift); // EXACT: sender covered the claim fee
 
@@ -95,7 +95,7 @@ describe('two-wallet gift (live test mint)', () => {
     expect((await alice.ops.send.refresh(prepared.operationId)).state).toBe('finalized');
 
     // Double claim rejected, nothing credited
-    await expect(claim(carol, parsed.token)).rejects.toThrow();
+    await expect(claim(carol, parsed.token!)).rejects.toThrow();
     expect(await spendable(carol)).toBe(0);
   }, 120_000);
 

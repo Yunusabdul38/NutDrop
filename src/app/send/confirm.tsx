@@ -18,9 +18,10 @@ import { StepHeader } from '../../components/StepHeader';
 import { NutDropError } from '../../core/cashu/errors';
 import { sendService, type PreparedSend } from '../../core/cashu/send-service';
 import { walletService } from '../../core/cashu/wallet-service';
+import { sendGiftEmail } from '../../core/gifts/email-service';
 import { giftService } from '../../core/gifts/gift-service';
 import { useAppStore } from '../../state/app-store';
-import { useDraftStore } from '../../state/draft-store';
+import { effectiveSender, isLocked, useDraftStore } from '../../state/draft-store';
 import { colors, fonts, giftThemes, radius, space, type } from '../../theme';
 import type { GiftTheme } from '../../types/gift';
 import { satsLabel } from '../../utils/amount';
@@ -73,13 +74,47 @@ export default function Confirm() {
     executedRef.current = true;
     setPhase('creating');
     try {
-      const { gift, url } = await giftService.createGift(prepared, {
-        theme: draft.theme,
-        senderName: draft.senderName,
-        recipientName: draft.recipientName,
-        message: draft.message,
-      });
-      draft.set({ result: { giftId: gift.id, url }, prepared: null });
+      const locked = isLocked(draft);
+      const { gift, url } = await giftService.createGift(
+        prepared,
+        {
+          theme: draft.theme,
+          senderName: effectiveSender(draft),
+          recipientName: draft.recipientName,
+          message: draft.message,
+        },
+        {
+          delivery: draft.delivery,
+          recipientEmail: draft.delivery === 'email' ? draft.recipientEmail : undefined,
+          lock: locked
+            ? {
+                answer: draft.lockAnswer,
+                hint: draft.lockHint,
+                mode: draft.delivery === 'giveaway' ? 'giveaway' : 'private',
+              }
+            : undefined,
+        },
+      );
+      // Email delivery happens after the gift exists; a failed email never undoes the gift.
+      let emailed: boolean | undefined;
+      let emailError: string | undefined;
+      if (draft.delivery === 'email') {
+        const res = await sendGiftEmail({
+          to: draft.recipientEmail.trim(),
+          giftUrl: url,
+          theme: draft.theme,
+          amount: gift.amount,
+          senderName: effectiveSender(draft),
+          recipientName: draft.recipientName.trim() || undefined,
+          message: draft.message.trim() || undefined,
+          locked,
+          hint: locked ? draft.lockHint.trim() || undefined : undefined,
+        });
+        emailed = res.ok;
+        if (res.ok) await giftService.markShared(gift);
+        else emailError = res.message;
+      }
+      draft.set({ result: { giftId: gift.id, url, emailed, emailError }, prepared: null, lockAnswer: '' });
       void refreshBalance();
       void refreshGifts();
       router.replace('/send/success');
@@ -118,7 +153,7 @@ export default function Confirm() {
         )
       }
     >
-      <StepHeader step={5} title="Review" />
+      <StepHeader step={6} title="Review" />
 
       <View style={styles.mini}>
         <View style={styles.miniCard}>
@@ -148,7 +183,7 @@ export default function Confirm() {
           <Text style={type.label}>Total</Text>
           <Text style={styles.total}>{prepared ? satsLabel(prepared.totalDeducted) : '…'}</Text>
         </View>
-        <Text style={[type.caption, styles.mint]}>Sent from {mintUrl.replace(/^https?:\/\//, '')}</Text>
+        <Text style={[type.caption, styles.mint]}>{deliveryLine(draft)}</Text>
       </View>
 
       {prepared && prepared.sendFee + prepared.recipientFee > 0 ? (
@@ -182,6 +217,14 @@ function Sealing({ theme, amount, recipientName }: { theme: GiftTheme; amount: n
       <GiftCard theme={theme} amount={amount} recipientName={recipientName} />
     </Animated.View>
   );
+}
+
+/** One line on how the gift will arrive. */
+function deliveryLine(d: Parameters<typeof isLocked>[0] & { recipientEmail: string }): string {
+  const lock = isLocked(d) ? ', locked with your secret answer' : '';
+  if (d.delivery === 'email') return `Emailed to ${d.recipientEmail.trim()}${lock}`;
+  if (d.delivery === 'giveaway') return 'Giveaway: first correct answer wins';
+  return `Shared as a link${lock}`;
 }
 
 /** Explain only the fees that actually apply. */

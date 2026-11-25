@@ -5,7 +5,15 @@ import { NutDropError, toNutDropError } from '../cashu/errors';
 import { log } from '../security/secret-redaction';
 import { giftRepository } from '../storage/gift-repository';
 import { buildGiftUrl } from './gift-link-service';
+import { lockToken, type LockMode } from './gift-lock';
 import { sanitizePresentation } from './gift-validation';
+
+export interface CreateGiftOptions {
+  delivery?: 'link' | 'email' | 'giveaway';
+  recipientEmail?: string;
+  /** Lock behind a secret answer. The answer is used once to encrypt and never stored. */
+  lock?: { answer: string; hint?: string; mode: LockMode };
+}
 
 const OPEN_STATUSES: GiftStatus[] = ['preparing', 'ready', 'shared', 'unknown'];
 
@@ -35,7 +43,11 @@ export const giftService = {
    * resolve against Coco's persisted operation. It only becomes `ready` once
    * the SDK returned a token.
    */
-  async createGift(prepared: PreparedSend, input: GiftPresentation): Promise<{ gift: Gift; url: string }> {
+  async createGift(
+    prepared: PreparedSend,
+    input: GiftPresentation,
+    options: CreateGiftOptions = {},
+  ): Promise<{ gift: Gift; url: string }> {
     const presentation = sanitizePresentation(input);
     const now = Date.now();
     const gift: Gift = {
@@ -49,6 +61,8 @@ export const giftService = {
       createdAt: now,
       updatedAt: now,
       tokenReference: prepared.operationId,
+      delivery: options.delivery ?? 'link',
+      recipientEmail: options.recipientEmail?.trim() || undefined,
     };
     await giftRepository.upsert(gift);
     await giftRepository.addEvent(gift.id, 'created', {
@@ -71,9 +85,17 @@ export const giftService = {
       throw error;
     }
 
-    await giftRepository.updateStatus(gift.id, 'ready');
-    const url = buildGiftUrl(gift.id, { token, presentation, giftAmount: gift.amount });
-    return { gift: { ...gift, status: 'ready' }, url };
+    // Code-locked gifts: encrypt the token with the answer. Only the ciphertext is kept.
+    const lock = options.lock
+      ? await lockToken(token, options.lock.answer, { mode: options.lock.mode, hint: options.lock.hint })
+      : undefined;
+    const ready: Gift = { ...gift, status: 'ready', updatedAt: Date.now(), lock };
+    await giftRepository.upsert(ready);
+    const url = buildGiftUrl(
+      gift.id,
+      lock ? { lock, presentation, giftAmount: gift.amount } : { token, presentation, giftAmount: gift.amount },
+    );
+    return { gift: ready, url };
   },
 
   async getGift(id: string): Promise<Gift | null> {
@@ -87,14 +109,13 @@ export const giftService = {
   /** Rebuild the share URL from the token Coco persisted on the send operation. */
   async getShareUrl(gift: Gift): Promise<string> {
     if (gift.direction !== 'sent') throw new NutDropError('invalid_token', 'Only sent gifts can be shared.');
+    const { theme, senderName, recipientName, message } = gift;
+    const presentation = { theme, senderName, recipientName, message };
+    // Locked gifts are shared from the stored ciphertext; the answer is never needed again.
+    if (gift.lock) return buildGiftUrl(gift.id, { lock: gift.lock, presentation, giftAmount: gift.amount });
     const token = await sendService.getToken(gift.tokenReference);
     if (!token) throw new NutDropError('invalid_token', 'This gift is no longer available to share.');
-    const { theme, senderName, recipientName, message } = gift;
-    return buildGiftUrl(gift.id, {
-      token,
-      presentation: { theme, senderName, recipientName, message },
-      giftAmount: gift.amount,
-    });
+    return buildGiftUrl(gift.id, { token, presentation, giftAmount: gift.amount });
   },
 
   async markShared(gift: Gift): Promise<void> {

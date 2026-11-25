@@ -11,6 +11,7 @@ import { sendService } from '../cashu/send-service';
 import { walletService } from '../cashu/wallet-service';
 import { claimService } from '../gifts/claim-service';
 import { buildGiftUrl, displayGiftAmount, parseGiftUrl } from '../gifts/gift-link-service';
+import { unlockToken } from '../gifts/gift-lock';
 import { giftService } from '../gifts/gift-service';
 import { hasWallet } from '../security/seed';
 import { giftRepository } from '../storage/gift-repository';
@@ -92,11 +93,11 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
 
     // 2. Top up through walletService (what the "Add sats" screen calls)
     const start = await balance();
-    if (start < 60) {
+    if (start < 150) {
       await step(
-        'Top up 100 sats via app top-up flow',
+        "Top up 200 sats via app top-up flow",
         async () => {
-          const topUp = await walletService.createTopUp(100);
+          const topUp = await walletService.createTopUp(200);
           if (!topUp.invoice.toLowerCase().startsWith('lnbc') && !topUp.invoice.toLowerCase().startsWith('lntb'))
             throw new Error('not a bolt11 invoice');
           await topUp.completed;
@@ -155,9 +156,9 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
     });
     await step(`Recipient sees ${GIFT} sats and nets exactly ${GIFT}`, async () => {
       const parsed = parseGiftUrl(shareUrl)!;
-      expectEq('displayed', displayGiftAmount(inspectToken(parsed.token).amount, parsed.giftAmount), GIFT);
+      expectEq('displayed', displayGiftAmount(inspectToken(parsed.token!).amount, parsed.giftAmount), GIFT);
       const b0 = await spendable(other!);
-      await receiveResilient(other!, parsed.token);
+      await receiveResilient(other!, parsed.token!);
       expectEq('recipient delta', (await spendable(other!)) - b0, GIFT);
     });
     await step('Sender gift shows "claimed" (status check)', async () => {
@@ -186,7 +187,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
     await step(`App claims incoming gift (+${GIFT} exactly)`, async () => {
       const link = parseGiftUrl(incoming)!;
       const b0 = await balance();
-      const prep = await claimService.prepareClaim(link.token);
+      const prep = await claimService.prepareClaim(link.token!);
       const res = await claimService.claimGift(link.giftId, prep, link.presentation);
       expectEq('received', res.received, GIFT);
       expectEq('balance delta', (await balance()) - b0, GIFT);
@@ -197,7 +198,7 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       async () => {
         const link = parseGiftUrl(incoming)!;
         try {
-          const prep = await claimService.prepareClaim(link.token);
+          const prep = await claimService.prepareClaim(link.token!);
           await claimService.claimGift(link.giftId, prep, link.presentation);
         } catch (err) {
           if (err instanceof NutDropError && err.kind === 'already_spent') return err.message;
@@ -207,6 +208,66 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
       },
       (m) => m,
     );
+
+    // 6b. Code-locked private gift: wrong answer refused, right answer unlocks, exact amount claimed
+    const lockedUrl = await step('Create a locked gift (private, with hint)', async () => {
+      const p = await sendService.prepare(mintUrl, GIFT);
+      const { gift, url } = await giftService.createGift(
+        p,
+        { theme: 'blessing', senderName: 'Yunus', message: 'For the one who remembers.' },
+        { delivery: 'link', lock: { answer: 'Lagos Island', hint: 'Where did we first meet?', mode: 'private' } },
+      );
+      const link = parseGiftUrl(url)!;
+      if (link.token) throw new Error('locked link must not contain the token');
+      if (!gift.lock || gift.lock.h !== 'Where did we first meet?') throw new Error('lock not stored with hint');
+      const again = parseGiftUrl(await giftService.getShareUrl((await giftRepository.get(gift.id))!))!;
+      if (again.lock?.c !== link.lock?.c) throw new Error('share-again link differs');
+      return url;
+    }, () => 'link holds ciphertext only; share-again rebuilt from storage');
+    await step('Wrong answer is refused (on-device scrypt timing)', async () => {
+      const t0 = Date.now();
+      const tok = await unlockToken(parseGiftUrl(lockedUrl)!.lock!, 'Abuja');
+      if (tok !== null) throw new Error('wrong answer unlocked the gift');
+      return Date.now() - t0;
+    }, (ms) => `refused in ${ms}ms`);
+    await step(`Right answer unlocks; separate wallet nets exactly ${GIFT}`, async () => {
+      const t0 = Date.now();
+      const tok = await unlockToken(parseGiftUrl(lockedUrl)!.lock!, '  lagos island ');
+      if (!tok) throw new Error('right answer did not unlock');
+      const unlockMs = Date.now() - t0;
+      const b0 = await spendable(other!);
+      await receiveResilient(other!, tok);
+      expectEq('recipient delta', (await spendable(other!)) - b0, GIFT);
+      return unlockMs;
+    }, (ms) => `unlocked in ${ms}ms, claimed`);
+
+    // 6c. Giveaway: first correct answer wins, second correct answer finds it claimed
+    await step('Giveaway: first correct answer wins, second is told it is gone', async () => {
+      const p = await sendService.prepare(mintUrl, 10);
+      const { url } = await giftService.createGift(
+        p,
+        { theme: 'celebration', message: 'First to answer wins!' },
+        { delivery: 'giveaway', lock: { answer: 'blue whale', hint: 'Largest animal ever', mode: 'giveaway' } },
+      );
+      const lock = parseGiftUrl(url)!.lock!;
+      if (lock.m !== 'giveaway') throw new Error('mode not giveaway');
+      const winnerToken = await unlockToken(lock, 'Blue Whale');
+      const latecomerToken = await unlockToken(lock, 'blue whale');
+      if (!winnerToken || !latecomerToken) throw new Error('correct answers did not unlock');
+      await receiveResilient(other!, winnerToken);
+      const latecomer = await createCocoManager({ dbName: 'selftest-latecomer.db', seedGetter: await testSeed('latecomer') });
+      try {
+        await latecomer.mint.addMint(mintUrl, { trusted: true });
+        const r = await latecomer.ops.receive.prepare({ token: latecomerToken });
+        await latecomer.ops.receive.execute(r.id);
+        throw new Error('second winner was paid too');
+      } catch (err) {
+        if ((err as Error).message === 'second winner was paid too') throw err;
+        return 'second claimant rejected';
+      } finally {
+        await latecomer.dispose().catch(() => {});
+      }
+    }, (m) => m);
 
     // 7. Take back an unclaimed gift
     await step(

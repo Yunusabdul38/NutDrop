@@ -169,7 +169,7 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
     await step(
       'Token metadata (amount from proofs)',
       async () => {
-        const meta = getTokenMetadata(parsed.token);
+        const meta = getTokenMetadata(parsed.token!);
         if (meta.amount.toNumber() !== prepared.tokenAmount) throw new Error(`amount ${meta.amount.toNumber()}`);
         return meta;
       },
@@ -178,7 +178,7 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
 
     const recvPrepared = await step(
       'Recipient prepares receive',
-      () => recipient!.ops.receive.prepare({ token: parsed.token }),
+      () => recipient!.ops.receive.prepare({ token: parsed.token! }),
       (r) => `fee ${r.fee.toNumber()} sat`,
     );
 
@@ -213,7 +213,7 @@ export async function runCashuSelfTest(report: (r: StepResult) => void): Promise
       'Double claim is rejected',
       async () => {
         try {
-          const again = await recipient!.ops.receive.prepare({ token: parsed.token });
+          const again = await recipient!.ops.receive.prepare({ token: parsed.token! });
           await recipient!.ops.receive.execute(again.id);
         } catch (err) {
           return (err as { code?: number }).code;

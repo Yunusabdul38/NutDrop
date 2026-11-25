@@ -10,6 +10,7 @@ import { sendService } from '../cashu/send-service';
 import { walletService } from '../cashu/wallet-service';
 import { claimService } from '../gifts/claim-service';
 import { buildGiftUrl, parseGiftUrl } from '../gifts/gift-link-service';
+import { lockToken } from '../gifts/gift-lock';
 import { giftService } from '../gifts/gift-service';
 import { hasWallet } from '../security/seed';
 
@@ -54,6 +55,14 @@ export async function runUiTour(): Promise<void> {
     });
     router.push('/send/personalize');
     await mark('send-personalize');
+    useDraftStore.getState().set({
+      delivery: 'giveaway',
+      lockHint: 'The largest animal that ever lived',
+      lockAnswer: 'blue whale',
+    });
+    router.push('/send/delivery');
+    await mark('send-delivery');
+    useDraftStore.getState().set({ delivery: 'link', lockAnswer: '', lockHint: '' });
     router.push('/send/preview');
     await mark('send-preview');
     router.push('/send/confirm');
@@ -125,11 +134,31 @@ export async function runUiTour(): Promise<void> {
       await mark('claim-trust');
       // Real claim through the same service the Claim button uses, then show success.
       const link = parseGiftUrl(incoming)!;
-      const prep = await claimService.prepareClaim(link.token);
+      const prep = await claimService.prepareClaim(link.token!);
       const res = await claimService.claimGift(link.giftId, prep, link.presentation);
       console.log(`[scenario] claimed +${res.received} sats`);
       router.setParams({ devPhase: 'success' });
       await mark('claim-success');
+
+      // A code-locked gift from the same separate wallet
+      const p2 = await prepareGiftSend(other, DEFAULT_MINT_URL, 21);
+      const { token: t2 } = await other.ops.send.execute(p2.operationId);
+      const lock = await lockToken(other.wallet.encodeToken(t2), 'lagos island', {
+        mode: 'private',
+        hint: 'Where did we first meet?',
+      });
+      const lockedId = `lock${Date.now().toString(36)}`;
+      devSetGiftLinkUrl(
+        buildGiftUrl(lockedId, {
+          lock,
+          presentation: { theme: 'blessing', senderName: 'Aisha', recipientName: 'Yunus', message: 'For you.' },
+          giftAmount: 21,
+        }),
+      );
+      router.push(`/gift/${lockedId}`);
+      await mark('claim-locked-closed');
+      router.setParams({ devPhase: 'locked' });
+      await mark('claim-locked');
     } finally {
       devSetGiftLinkUrl(null);
       await other.dispose().catch(() => {});

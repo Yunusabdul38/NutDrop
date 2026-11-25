@@ -96,6 +96,70 @@ function Celebration({ c }: { c: (typeof giftThemes)['celebration'] }) {
   );
 }
 
+function Happy({ c }: { c: (typeof giftThemes)['happy'] }) {
+  // Sun rays fanning from the top-right corner, a sun, and a smile arc.
+  const rays = Array.from({ length: 9 }, (_, i) => {
+    const a = ((100 + i * 10) * Math.PI) / 180;
+    return `M${W} 0 L${W + Math.cos(a) * 220} ${Math.sin(a) * 220}`;
+  });
+  return (
+    <G>
+      {rays.map((d, i) => (
+        <Path key={i} d={d} stroke={c.accent2} strokeWidth={i % 2 ? 10 : 4} opacity={0.35} strokeLinecap="round" />
+      ))}
+      <Circle cx={W - 6} cy={6} r={44} fill={c.accent} />
+      <Path d="M246 150 q34 34 68 0" stroke={c.ink} strokeWidth={6} fill="none" strokeLinecap="round" />
+      <Circle cx={258} cy={128} r={5} fill={c.ink} />
+      <Circle cx={302} cy={128} r={5} fill={c.ink} />
+      <Circle cx={212} cy={70} r={4} fill={c.accent} />
+      <Circle cx={326} cy={196} r={7} fill={c.accent2} />
+    </G>
+  );
+}
+
+function Blessing({ c }: { c: (typeof giftThemes)['blessing'] }) {
+  // A halo: concentric arcs radiating from below the right edge, with a glow and small sparks.
+  const arcs = [40, 66, 92, 118, 144];
+  return (
+    <G>
+      <Circle cx={292} cy={120} r={52} fill={c.accent} opacity={0.16} />
+      {arcs.map((r, i) => (
+        <Circle
+          key={r}
+          cx={292}
+          cy={120}
+          r={r}
+          stroke={i % 2 ? c.accent2 : c.accent}
+          strokeWidth={i === 0 ? 4 : 1.6}
+          fill="none"
+          opacity={0.85 - i * 0.12}
+        />
+      ))}
+      <Circle cx={292} cy={120} r={14} fill={c.accent} />
+      <Path d={star(236, 40, 10)} fill={c.accent} />
+      <Path d={star(330, 30, 7)} fill={c.accent2} />
+      <Path d={star(250, 196, 6)} fill={c.ink} opacity={0.8} />
+    </G>
+  );
+}
+
+/** Heart centred at (x, y) with half-width r. */
+const heart = (x: number, y: number, r: number) =>
+  `M${x} ${y + r * 0.9} C ${x - r * 1.6} ${y - r * 0.2}, ${x - r * 0.7} ${y - r * 1.4}, ${x} ${y - r * 0.45} C ${x + r * 0.7} ${y - r * 1.4}, ${x + r * 1.6} ${y - r * 0.2}, ${x} ${y + r * 0.9} Z`;
+
+function Support({ c }: { c: (typeof giftThemes)['support'] }) {
+  // Two interlocking rings (together) and a few hearts.
+  return (
+    <G>
+      <Circle cx={262} cy={78} r={48} stroke={c.accent} strokeWidth={10} fill="none" />
+      <Circle cx={310} cy={78} r={48} stroke={c.accent2} strokeWidth={10} fill="none" opacity={0.95} />
+      <Path d={heart(290, 168, 16)} fill={c.accent} />
+      <Path d={heart(236, 158, 8)} fill={c.accent2} />
+      <Path d={heart(330, 196, 7)} fill={c.ink} opacity={0.85} />
+    </G>
+  );
+}
+
 function Surprise({ c }: { c: (typeof giftThemes)['surprise'] }) {
   const rings = [36, 64, 92, 120, 148];
   return (
@@ -131,6 +195,9 @@ export function GiftArt({
       {theme === 'birthday' ? <Birthday c={c} /> : null}
       {theme === 'thank_you' ? <ThankYou c={c} /> : null}
       {theme === 'celebration' ? <Celebration c={c} /> : null}
+      {theme === 'happy' ? <Happy c={c} /> : null}
+      {theme === 'blessing' ? <Blessing c={c} /> : null}
+      {theme === 'support' ? <Support c={c} /> : null}
       {theme === 'surprise' ? <Surprise c={c} /> : null}
     </Svg>
   );

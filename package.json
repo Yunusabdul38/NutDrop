@@ -7,9 +7,10 @@
     "@cashu/cashu-ts": "5.0.0-rc.4",
     "@cashu/coco-core": "2.0.0",
     "@cashu/coco-expo-sqlite": "2.0.0",
-    "@expo-google-fonts/instrument-serif": "^0.4.1",
-    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/dm-serif-display": "^0.4.2",
+    "@expo-google-fonts/outfit": "^0.4.3",
     "@expo/metro-runtime": "~58.0.17",
+    "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@scure/base": "^2.4.0",
     "@scure/bip39": "^2.4.0",
@@ -56,7 +57,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --exclude 'tests/integration/**'",
     "test:integration": "vitest run tests/integration",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "server": "node --env-file=.env server/email-server.mjs"
   },
   "private": true,
   "optionalDependencies": {

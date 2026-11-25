@@ -6,12 +6,14 @@ import { GiftCard, GiftNote } from '../../components/GiftCard';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
 import { StepHeader } from '../../components/StepHeader';
-import { useDraftStore } from '../../state/draft-store';
+import { effectiveSender, useDraftStore } from '../../state/draft-store';
 import { space, type } from '../../theme';
 
 /** Exactly what the recipient sees after the envelope opens. */
 export default function Preview() {
-  const { theme, amount, senderName, recipientName, message } = useDraftStore();
+  const draft = useDraftStore();
+  const { theme, amount, recipientName, message } = draft;
+  const senderName = effectiveSender(draft);
   return (
     <Screen
       edges={['bottom']}
@@ -22,20 +24,20 @@ export default function Preview() {
         </>
       }
     >
-      <StepHeader step={4} title="Their gift" />
+      <StepHeader step={5} title="Their gift" />
       <Text style={[type.body, styles.lead]}>This is exactly what they’ll see when they open it.</Text>
       <Animated.View entering={FadeInDown.duration(350)}>
         <GiftCard
           theme={theme}
           amount={amount}
-          senderName={senderName.trim() || undefined}
+          senderName={senderName}
           recipientName={recipientName.trim() || undefined}
         />
       </Animated.View>
       <Animated.View entering={FadeInDown.delay(120).duration(350)}>
         <GiftNote
           message={message.trim() || undefined}
-          senderName={senderName.trim() || undefined}
+          senderName={senderName}
           style={styles.note}
         />
       </Animated.View>

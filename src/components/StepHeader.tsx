@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, space, type } from '../theme';
 
 /** "Step 2 of 4" with a thin progress rule. */
-export function StepHeader({ step, total = 5, title }: { step: number; total?: number; title: string }) {
+export function StepHeader({ step, total = 6, title }: { step: number; total?: number; title: string }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.track}>
