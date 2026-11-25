@@ -1,7 +1,8 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Camera, X } from 'lucide-react-native';
+import { Camera, ClipboardPaste, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,17 +11,25 @@ import { parseNutDropLink } from '../core/links/parse-link';
 import { handOffGiftLink } from '../hooks/useGiftLink';
 import { colors, fonts, radius, space, type } from '../theme';
 
-/** In-app QR scanner: opens NutDrop gift and fundraiser codes directly in the app. */
+/**
+ * In-app QR scanner: opens NutDrop gift and fundraiser codes directly in the app.
+ * "Paste a link" handles links that arrive as text (an email read on a laptop, a chat),
+ * and simulators, which have no camera.
+ */
 export default function Scan() {
   const [permission, requestPermission] = useCameraPermissions();
   const [message, setMessage] = useState<string | null>(null);
   const handled = useRef(false);
 
-  const onScan = ({ data }: BarcodeScanningResult) => {
+  const open = (data: string, source: 'scan' | 'paste') => {
     if (handled.current) return;
     const link = parseNutDropLink(data);
     if (!link) {
-      setMessage('That QR code isn’t a NutDrop gift or fundraiser.');
+      setMessage(
+        source === 'scan'
+          ? 'That QR code isn’t a NutDrop gift or fundraiser.'
+          : 'Copy a NutDrop gift or fundraiser link first, then tap Paste.',
+      );
       return;
     }
     handled.current = true;
@@ -32,6 +41,18 @@ export default function Scan() {
       router.replace(`/fund/${link.id}`);
     }
   };
+  const onScan = ({ data }: BarcodeScanningResult) => open(data, 'scan');
+  const paste = async () => open((await Clipboard.getStringAsync().catch(() => '')) ?? '', 'paste');
+
+  const pasteButton = (
+    <PrimaryButton
+      label="Paste a link"
+      icon={ClipboardPaste}
+      variant="secondary"
+      onPress={paste}
+      style={styles.pasteBtn}
+    />
+  );
 
   const close = (
     <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityLabel="Close scanner">
@@ -55,6 +76,8 @@ export default function Scan() {
             variant="secondary"
             style={styles.askBtn}
           />
+          {pasteButton}
+          {message ? <Text style={styles.askText}>{message}</Text> : null}
         </View>
       </SafeAreaView>
     );
@@ -75,6 +98,7 @@ export default function Scan() {
         </View>
         <View style={styles.bottom}>
           <Text style={styles.hint}>{message ?? 'Point at a gift or fundraiser QR code'}</Text>
+          {pasteButton}
         </View>
       </SafeAreaView>
     </View>
@@ -96,7 +120,8 @@ const styles = StyleSheet.create({
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   frame: { width: 250, height: 250, borderRadius: radius.lg, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)' },
-  bottom: { padding: space.lg, alignItems: 'center' },
+  bottom: { padding: space.lg, alignItems: 'center', gap: space.md },
+  pasteBtn: { alignSelf: 'stretch' },
   hint: {
     fontFamily: fonts.sansSemibold,
     fontSize: 15,

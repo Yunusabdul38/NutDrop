@@ -63,20 +63,71 @@ A small optional **API server** (`server/`) sends gift emails and hosts fundrais
 | Tests | Vitest (unit + live integration against the test mint), on-device suites in dev builds |
 | Video | Remotion (React → MP4), synthesised soundtrack |
 
-## Run it
+## Run it (reviewer guide)
 
-Requirements: Node 22+, Xcode (iOS) or Android Studio. The app uses native modules (SQLite, SecureStore, camera), so run a **development build**, not Expo Go.
+NutDrop is a native app with a real Cashu wallet (SQLite, SecureStore, camera), so it runs as a **development build**. **Expo Go will not work.** Everything below uses the free public **test mint**, whose Lightning invoices pay themselves: no real money is involved.
+
+### 1. Prerequisites
+
+- macOS with a current **Xcode** and an iOS Simulator, and/or **Android Studio** with an Android emulator
+- **Node 22+** and npm
+- About 10 minutes for the first native build (later launches are fast)
+
+### 2. Install and configure
 
 ```bash
+git clone <this repo> nutdrop && cd nutdrop
 npm install
-cp .env.example .env          # then fill in what you need (see below)
-npm run server                # optional: email + fundraisers API on :8787
-npx expo run:ios              # or: npx expo run:android
+cp .env.example .env
 ```
 
-Then, in the app: **Create my wallet → Add** (the test mint pays the invoice automatically) **→ Send a gift**.
+The defaults in `.env` work as they are for a local review. Only email needs a key (see [Email delivery](#email-delivery)).
 
-### Configure (`.env`)
+### 3. Start the API server (email + fundraisers)
+
+```bash
+npm run server        # http://localhost:8787 — keep this terminal open
+```
+
+Gifts, claims, locks and giveaways work without it; **email** and **fundraisers** need it.
+
+### 4. Build and launch the app
+
+```bash
+npx expo run:ios                  # iOS Simulator
+# or
+npx expo run:android              # Android emulator
+adb reverse tcp:8787 tcp:8787     # Android only: lets the emulator reach the API server
+```
+
+This compiles the app, installs it and starts Metro. To relaunch later without rebuilding: `npm start`, then open NutDrop on the device.
+
+### 5. Try every feature (about 10 minutes)
+
+**Tip:** run iOS and Android side by side. Each has its own wallet, and both share your Mac's clipboard, so you can **send on one and claim on the other**: copy the link, then on the other device tap the **scan** button and choose **Paste a link**. With one device you can still open your own link; the gift just comes back to you.
+
+1. **Create a wallet.** Tap **Create my wallet**. Back up the 12 words now or later.
+2. **Add test sats.** Tap **Add**, pick an amount, tap **Add … sats**, and wait a few seconds: the test mint pays the Lightning invoice itself.
+3. **Send a gift.** **Send a gift** → amount → card → note (try **Send anonymously**) → delivery **Link** → preview → **Confirm**. On success, tap **Copy link**. Notice that the fees are shown and the sender covers them.
+4. **Open it.** On the other device: scan button → **Paste a link** → the envelope opens → **Claim**. The recipient gets exactly the amount sent. Back on the sender, the gift turns **Opened**.
+5. **Locked gift.** Send again, choose **Link** and turn on **Lock with a secret answer** (a hint plus the answer). On the recipient, a wrong answer shakes and the right one opens the gift.
+6. **Giveaway.** Delivery **Giveaway**: riddle plus answer. Claim it on one device; a second correct answer finds it already claimed. The sender's gift shows **Claimed · used up**.
+7. **Email.** Delivery **Email** to your own address (see [Email delivery](#email-delivery)).
+8. **Fundraiser.** **Fundraisers** tab → **Start a fundraiser**. Copy its link, open it on the other device (**Paste a link**) → **Donate**. Back on the organiser's screen the donation is collected into the wallet automatically.
+9. **Take a gift back.** Send one, don't claim it, then **Gifts** → the gift → **Take gift back**.
+10. **Pass it on.** After claiming any gift, tap **Pass it on** to start a new gift with it.
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "No development build" or Expo Go opens | Use `npx expo run:ios` / `run:android`; Expo Go can't load the native modules. |
+| Email or fundraiser says it can't reach NutDrop | `npm run server` must be running; on Android also run `adb reverse tcp:8787 tcp:8787`. |
+| First launch sits on the logo for a while | The wallet is connecting to the test mint for the first time; it's faster afterwards. Check your network. |
+| "There was a problem loading the project" | Another Metro server owns port 8081. Run `npx expo start --port 8085`, then open NutDrop and pick that server (or stop the other one). |
+| A shared `https://…` link opens a browser 404 | The links point at `EXPO_PUBLIC_SITE_URL`, which only works once the web build is hosted there. In the app, use **Paste a link** instead. |
+
+## Configure (`.env`)
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -90,7 +141,7 @@ Then, in the app: **Create my wallet → Add** (the test mint pays the invoice a
 
 `EXPO_PUBLIC_*` values are bundled into the app and are not secret. The others never leave the server.
 
-### Web (claim page, fundraiser pages, app links)
+## Web (claim page, fundraiser pages, app links)
 
 ```bash
 npm run web:export     # writes public/.well-known/* from .env, then exports dist/
@@ -100,7 +151,29 @@ Host `dist/` at `EXPO_PUBLIC_SITE_URL` with unknown paths rewritten to `index.ht
 
 The web claim page is preview + hand-off in this version: it shows the gift and opens it in the app (or lets a Cashu-savvy recipient copy the token). Browser-native claiming is on the roadmap.
 
-### Tests
+## Email delivery
+
+Send a gift straight to someone's inbox. Choose **Email** as the delivery, type their address, and confirm.
+
+**What the recipient gets:** an email from NutDrop titled *"Yunus sent you a gift"* (or *"… a gift with a riddle"* for a locked gift; *"Someone"* when sent anonymously). It shows the card in the chosen design, the amount in sats, your message, and, for a locked gift, the **hint** (never the answer). A single **Open your gift** button opens the claim page, and a note asks them not to forward it, because the link is the gift.
+
+**How it works**
+
+1. The app creates the gift as usual (a real Cashu send on the phone).
+2. It posts the link, the card details and the recipient address to `POST /api/gift-email` on the NutDrop server.
+3. The server checks that the link is a real NutDrop gift link for `EXPO_PUBLIC_SITE_URL`, escapes all text, and sends **NutDrop's own fixed template** through [Resend](https://resend.com).
+4. If sending fails (no key, rate limit, network), **the gift still exists**. The success screen says so and offers the share sheet, QR and copy link instead.
+
+**Set it up**
+
+1. Create a free account at [resend.com](https://resend.com) and an API key.
+2. In `.env`, set `RESEND_API_KEY=re_…`, then restart `npm run server`. It should log `email enabled`.
+3. Until you verify a sending domain in Resend, keep `RESEND_FROM_EMAIL=NutDrop <onboarding@resend.dev>`. In that mode **Resend only delivers to the email address that owns the Resend account**, so send your test gift to yourself. After verifying a domain, set `RESEND_FROM_EMAIL=NutDrop <gifts@yourdomain>` to email anyone.
+4. For the **Open your gift** button to work on the recipient's phone, the web build must be hosted at `EXPO_PUBLIC_SITE_URL` (see [Web](#web-claim-page-fundraiser-pages-app-links)). Before that, copy the link from the email and use **Paste a link** in the app.
+
+**Privacy and abuse protection:** callers can't change the subject, sender or HTML, so the endpoint can't be used to send arbitrary mail. Requests are limited to 10 per hour per IP and 3 per hour per recipient. The server never logs the link, the message or the address, and the Resend key never ships in the app. An emailed open gift passes through the server and the recipient's mail provider, just like a link pasted into a chat, so **lock the gift** if that matters.
+
+## Tests
 
 ```bash
 npm test                    # unit tests (58)
