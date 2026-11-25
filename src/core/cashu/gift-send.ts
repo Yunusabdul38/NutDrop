@@ -79,13 +79,24 @@ const MAX_PREPARE_ATTEMPTS = 3;
  * checked against the ACTUAL proof count of the prepared operation; on a
  * mismatch the reservation is cancelled and we re-prepare.
  */
-export async function prepareGiftSend(coco: Manager, mintUrl: string, giftAmount: number): Promise<PreparedSend> {
+export async function prepareGiftSend(
+  coco: Manager,
+  mintUrl: string,
+  giftAmount: number,
+  /** Lock the outputs to a public key (fundraiser donations). Only that key's owner can redeem. */
+  lockToPubkey?: string,
+): Promise<PreparedSend> {
   const feePpk = await satFeePpk(coco, mintUrl);
   let padding = estimateRecipientFee(giftAmount, feePpk);
   let chosen: PreparedSendOperation | null = null;
 
   for (let attempt = 0; attempt < MAX_PREPARE_ATTEMPTS; attempt++) {
-    const op = await coco.ops.send.prepare({ mintUrl, amount: giftAmount + padding, unit: 'sat' });
+    const op = await coco.ops.send.prepare({
+      mintUrl,
+      amount: giftAmount + padding,
+      unit: 'sat',
+      ...(lockToPubkey ? { target: { type: 'p2pk' as const, pubkey: lockToPubkey } } : {}),
+    });
     const claimFee = inputFee(tokenProofCount(op), feePpk);
     if (claimFee === padding || (attempt === MAX_PREPARE_ATTEMPTS - 1 && claimFee < padding)) {
       chosen = op;

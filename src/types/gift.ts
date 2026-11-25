@@ -38,7 +38,9 @@ export interface Gift {
    */
   tokenReference: string;
   /** How it was sent. Absent on gifts created before delivery modes existed. */
-  delivery?: 'link' | 'email' | 'giveaway';
+  delivery?: 'link' | 'email' | 'giveaway' | 'fundraiser';
+  /** For donations: the fundraiser they were sent to. */
+  fundraiserId?: string;
   /** For emailed gifts. Stays on this device. */
   recipientEmail?: string;
   /**

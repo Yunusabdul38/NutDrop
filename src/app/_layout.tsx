@@ -56,6 +56,10 @@ export default function RootLayout() {
           <Stack.Screen name="restore" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
           <Stack.Screen name="gift/[id]" options={{ animation: 'fade' }} />
+          <Stack.Screen name="fundraiser/new" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="fundraiser/[id]" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="fund/[id]/index" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="fund/[id]/donate" options={{ headerShown: true, title: '' }} />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

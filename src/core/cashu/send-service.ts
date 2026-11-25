@@ -7,10 +7,10 @@ export { prepareGiftSend, sendOutcome, type PreparedSend, type SendOutcome };
 
 export const sendService = {
   /** Prepare a gift on the user's wallet. See prepareGiftSend. */
-  async prepare(mintUrl: string, giftAmount: number): Promise<PreparedSend> {
+  async prepare(mintUrl: string, giftAmount: number, lockToPubkey?: string): Promise<PreparedSend> {
     const coco = await getCoco();
     try {
-      return await prepareGiftSend(coco, mintUrl, giftAmount);
+      return await prepareGiftSend(coco, mintUrl, giftAmount, lockToPubkey);
     } catch (err) {
       const e = toNutDropError(err);
       if (/not sufficient|insufficient/i.test(e.detail ?? '')) {

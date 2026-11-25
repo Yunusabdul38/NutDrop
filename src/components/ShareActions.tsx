@@ -16,15 +16,23 @@ interface Props {
   onShared?: () => void;
   /** Show the QR code straight away (giveaways). */
   qrFirst?: boolean;
+  /** Override the share-sheet text (fundraisers). The URL is appended if missing. */
+  shareMessage?: string;
+  /** Override the primary button label. */
+  shareLabel?: string;
 }
 
 /** Share sheet, QR and copy. Always shares the gift URL, never a bare token. */
-export function ShareActions({ url, recipientName, onShared, qrFirst }: Props) {
+export function ShareActions({ url, recipientName, onShared, qrFirst, shareMessage, shareLabel }: Props) {
   const [showQr, setShowQr] = useState(!!qrFirst);
   const [copied, setCopied] = useState(false);
 
   const share = async () => {
-    const message = buildShareMessage(url, recipientName);
+    const message = shareMessage
+      ? shareMessage.includes(url)
+        ? shareMessage
+        : `${shareMessage}\n\n${url}`
+      : buildShareMessage(url, recipientName);
     try {
       if (Platform.OS === 'web') {
         const nav = globalThis.navigator as Navigator | undefined;
@@ -50,7 +58,7 @@ export function ShareActions({ url, recipientName, onShared, qrFirst }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <PrimaryButton label={recipientName ? `Send to ${recipientName}` : 'Send the gift'} icon={Send} onPress={share} />
+      <PrimaryButton label={shareLabel ?? (recipientName ? `Send to ${recipientName}` : 'Send the gift')} icon={Send} onPress={share} />
       <View style={styles.row}>
         <PrimaryButton
           label={showQr ? 'Hide QR' : 'QR code'}

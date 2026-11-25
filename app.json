@@ -30,6 +30,11 @@
               "scheme": "https",
               "host": "nutdrop.app",
               "pathPrefix": "/gift"
+            },
+            {
+              "scheme": "https",
+              "host": "nutdrop.app",
+              "pathPrefix": "/fund"
             }
           ],
           "category": [

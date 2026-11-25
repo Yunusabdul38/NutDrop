@@ -9,6 +9,8 @@ import { inspectToken } from '../cashu/receive-service';
 import { spendable, testSeed, waitForMint, type StepResult } from '../cashu/self-test';
 import { sendService } from '../cashu/send-service';
 import { walletService } from '../cashu/wallet-service';
+import { fundraiserApi } from '../fundraisers/fundraiser-api';
+import { fundraiserService } from '../fundraisers/fundraiser-service';
 import { claimService } from '../gifts/claim-service';
 import { buildGiftUrl, displayGiftAmount, parseGiftUrl } from '../gifts/gift-link-service';
 import { unlockToken } from '../gifts/gift-lock';
@@ -268,6 +270,65 @@ export async function runAppFlowTest(report: (r: StepResult) => void): Promise<b
         await latecomer.dispose().catch(() => {});
       }
     }, (m) => m);
+
+    // 6d. Fundraiser: app organizes; a separate wallet and the app itself donate (P2PK-locked); app collects
+    const fund = await step(
+      'Create a fundraiser (server mailbox + seed-derived P2PK key)',
+      () =>
+        fundraiserService.create({
+          title: 'Self-test water well',
+          story: 'On-device fundraiser check.',
+          organizer: 'NutDrop',
+          goal: 1000,
+          theme: 'support',
+        }),
+      (f) => `fundraiser ${f.id.slice(0, 6)}…`,
+    );
+    await step('Separate wallet donates; it cannot spend its own locked donation', async () => {
+      if ((await spendable(other!)) < GIFT + 5) {
+        const quote = await other!.quotes.mint.create({ mintUrl, amount: 100, method: 'bolt11' });
+        const op = await other!.ops.mint.prepare({ quote, amount: 100 });
+        await waitForMint(other!, op.id);
+      }
+      const p = await prepareGiftSend(other!, mintUrl, GIFT, fund.pubkey);
+      const { token } = await other!.ops.send.execute(p.operationId);
+      const encoded = other!.wallet.encodeToken(token);
+      try {
+        const r = await other!.ops.receive.prepare({ token: encoded });
+        await other!.ops.receive.execute(r.id);
+        throw new Error('donor redeemed a donation locked to the organizer');
+      } catch (err) {
+        if ((err as Error).message.startsWith('donor redeemed')) throw err;
+      }
+      await fundraiserApi.donate(fund.id, { token: encoded, amount: GIFT, name: 'Aisha', anonymous: false });
+    });
+    await step('App donates through the donate screen path', async () => {
+      const pub = await fundraiserService.get(fund.id);
+      const p = await fundraiserService.prepareDonation(pub, GIFT);
+      const res = await fundraiserService.donate(pub, p, { anonymous: true, message: 'Keep going' });
+      if (!res.delivered) throw new Error(res.error ?? 'not delivered');
+      expectEq('gift status', (await giftRepository.get(res.gift.id))?.status, 'shared');
+    });
+    await step(`Public page shows ${2 * GIFT} sats from 2 donors (no tokens)`, async () => {
+      const pub = await fundraiserService.get(fund.id);
+      expectEq('raised', pub.raised, 2 * GIFT);
+      expectEq('donors', pub.donors, 2);
+      if (JSON.stringify(pub).includes('cashu')) throw new Error('public view leaked a token');
+    });
+    await step(
+      `Organizer collects both donations (+${2 * GIFT} exactly)`,
+      async () => {
+        const b0 = await balance();
+        const res = await fundraiserService.collect(fund.id);
+        expectEq('count', res.count, 2);
+        expectEq('amount', res.amount, 2 * GIFT);
+        expectEq('balance delta', (await balance()) - b0, 2 * GIFT);
+        const again = await fundraiserService.collect(fund.id);
+        expectEq('second collect', again.count, 0);
+        return (await fundraiserService.getOwned(fund.id))?.collected;
+      },
+      (c) => `collected ${c} sats; inbox empty after ack`,
+    );
 
     // 7. Take back an unclaimed gift
     await step(

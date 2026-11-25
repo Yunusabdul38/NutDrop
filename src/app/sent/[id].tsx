@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { RefreshCw, Undo2 } from 'lucide-react-native';
+import { RefreshCw, Send, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { GiftCard, GiftNote } from '../../components/GiftCard';
@@ -8,6 +8,7 @@ import { Notice } from '../../components/Notice';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Screen } from '../../components/Screen';
 import { ShareActions } from '../../components/ShareActions';
+import { fundraiserService } from '../../core/fundraisers/fundraiser-service';
 import { NutDropError } from '../../core/cashu/errors';
 import { giftService } from '../../core/gifts/gift-service';
 import { useAppStore } from '../../state/app-store';
@@ -96,6 +97,17 @@ export default function SentGift() {
     setBusy(false);
   };
 
+  const donation = gift.delivery === 'fundraiser';
+  const deliver = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await fundraiserService.deliverDonation(gift);
+    if (!res.delivered) setError(res.error ?? 'Still couldn’t deliver it.');
+    await load();
+    void refreshGifts();
+    setBusy(false);
+  };
+
   return (
     <Screen>
       <GiftCard {...gift} />
@@ -116,8 +128,19 @@ export default function SentGift() {
       ) : null}
       {error ? <Notice tone="warning">{error}</Notice> : null}
 
+      {donation ? (
+        <Notice tone={gift.status === 'ready' ? 'warning' : 'info'} title="Donation">
+          {gift.status === 'ready'
+            ? 'This donation hasn’t reached the fundraiser yet. It is locked to the organizer, so only they can ever collect it.'
+            : 'Delivered to the fundraiser. It is locked so only the organizer can collect it.'}
+        </Notice>
+      ) : null}
+
       <View style={styles.actions}>
-        {url ? (
+        {donation && gift.status === 'ready' ? (
+          <PrimaryButton label="Deliver donation" icon={Send} onPress={deliver} loading={busy} />
+        ) : null}
+        {url && !donation ? (
           <ShareActions
             url={url}
             recipientName={gift.recipientName}
@@ -127,7 +150,7 @@ export default function SentGift() {
             }}
           />
         ) : null}
-        {OUTSTANDING.includes(gift.status) ? (
+        {OUTSTANDING.includes(gift.status) && !donation ? (
           <>
             <PrimaryButton
               label="Check if it was opened"

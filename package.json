@@ -58,7 +58,7 @@
     "test": "vitest run --exclude 'tests/integration/**'",
     "test:integration": "vitest run tests/integration",
     "lint": "expo lint",
-    "server": "node --env-file=.env server/email-server.mjs"
+    "server": "node --env-file=.env server/api-server.mjs"
   },
   "private": true,
   "optionalDependencies": {

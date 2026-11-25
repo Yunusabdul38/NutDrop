@@ -23,6 +23,7 @@ interface GiftRow {
   delivery: string | null;
   recipient_email: string | null;
   lock_json: string | null;
+  fundraiser_id: string | null;
 }
 
 const rowToGift = (r: GiftRow): Gift => ({
@@ -43,6 +44,7 @@ const rowToGift = (r: GiftRow): Gift => ({
   delivery: (r.delivery as Gift['delivery']) ?? undefined,
   recipientEmail: r.recipient_email ?? undefined,
   lock: r.lock_json ? (JSON.parse(r.lock_json) as GiftLock) : undefined,
+  fundraiserId: r.fundraiser_id ?? undefined,
 });
 
 let db: SQLiteDatabase | null = null;
@@ -94,16 +96,33 @@ export const giftRepository: GiftRepository = {
       `);
       version = 1;
     }
+    if (version < 2) {
+      await db.execAsync(`
+        ALTER TABLE gifts ADD COLUMN fundraiser_id TEXT;
+        CREATE TABLE IF NOT EXISTS fundraisers (
+          id TEXT PRIMARY KEY NOT NULL,
+          title TEXT NOT NULL,
+          organizer TEXT,
+          theme TEXT NOT NULL,
+          goal INTEGER,
+          pubkey TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          collected INTEGER NOT NULL DEFAULT 0
+        );
+        PRAGMA user_version = 2;
+      `);
+      version = 2;
+    }
   },
 
   async upsert(g) {
     await requireDb().runAsync(
       `INSERT INTO gifts (id, direction, amount, unit, sender_name, recipient_name, message, theme, mint_url,
-         status, created_at, updated_at, claimed_at, token_reference, delivery, recipient_email, lock_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         status, created_at, updated_at, claimed_at, token_reference, delivery, recipient_email, lock_json, fundraiser_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at,
          claimed_at = excluded.claimed_at, amount = excluded.amount, token_reference = excluded.token_reference,
-         delivery = excluded.delivery, recipient_email = excluded.recipient_email, lock_json = excluded.lock_json`,
+         delivery = excluded.delivery, recipient_email = excluded.recipient_email, lock_json = excluded.lock_json, fundraiser_id = excluded.fundraiser_id`,
       [
         g.id,
         g.direction,
@@ -122,6 +141,7 @@ export const giftRepository: GiftRepository = {
         g.delivery ?? null,
         g.recipientEmail ?? null,
         g.lock ? JSON.stringify(g.lock) : null,
+        g.fundraiserId ?? null,
       ],
     );
   },

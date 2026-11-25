@@ -42,3 +42,6 @@ yarn-error.*
 
 # env (may hold local overrides)
 .env
+
+# NutDrop API server data (fundraisers, donations)
+server/data/

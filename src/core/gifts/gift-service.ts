@@ -9,7 +9,8 @@ import { lockToken, type LockMode } from './gift-lock';
 import { sanitizePresentation } from './gift-validation';
 
 export interface CreateGiftOptions {
-  delivery?: 'link' | 'email' | 'giveaway';
+  delivery?: 'link' | 'email' | 'giveaway' | 'fundraiser';
+  fundraiserId?: string;
   recipientEmail?: string;
   /** Lock behind a secret answer. The answer is used once to encrypt and never stored. */
   lock?: { answer: string; hint?: string; mode: LockMode };
@@ -63,6 +64,7 @@ export const giftService = {
       tokenReference: prepared.operationId,
       delivery: options.delivery ?? 'link',
       recipientEmail: options.recipientEmail?.trim() || undefined,
+      fundraiserId: options.fundraiserId,
     };
     await giftRepository.upsert(gift);
     await giftRepository.addEvent(gift.id, 'created', {
