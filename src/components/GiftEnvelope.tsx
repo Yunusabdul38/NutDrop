@@ -94,7 +94,8 @@ export function GiftEnvelope({ theme, onOpened }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingVertical: space.lg },
+  // Top padding leaves room for the bow, which sits 38pt above the lid.
+  wrap: { alignItems: 'center', paddingTop: space.xxl, paddingBottom: space.lg },
   stage: { alignItems: 'center' },
   lid: {
     width: 210,

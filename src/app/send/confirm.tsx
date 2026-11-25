@@ -11,7 +11,7 @@ import { giftService } from '../../core/gifts/gift-service';
 import { useAppStore } from '../../state/app-store';
 import { useDraftStore } from '../../state/draft-store';
 import { colors, font, giftThemes, radius, space } from '../../theme';
-import { formatSats } from '../../utils/amount';
+import { satsLabel } from '../../utils/amount';
 
 type Phase = 'preparing' | 'review' | 'creating' | 'error';
 
@@ -105,17 +105,17 @@ export default function Confirm() {
       <Text style={styles.title}>Review your gift</Text>
 
       <View style={styles.card}>
-        <Row label="Gift amount" value={`${formatSats(draft.amount)} sats`} />
+        <Row label="Gift amount" value={satsLabel(draft.amount)} />
         <Row
           label="Fees"
           value={
-            phase === 'preparing' ? '…' : prepared ? `${formatSats(prepared.sendFee + prepared.recipientFee)} sats` : '—'
+            phase === 'preparing' ? '…' : prepared ? satsLabel(prepared.sendFee + prepared.recipientFee) : '—'
           }
         />
         <View style={styles.divider} />
         <Row
           label="Total deducted"
-          value={prepared ? `${formatSats(prepared.totalDeducted)} sats` : '…'}
+          value={prepared ? satsLabel(prepared.totalDeducted) : '…'}
           strong
         />
       </View>
@@ -133,13 +133,7 @@ export default function Confirm() {
       </View>
 
       {prepared && prepared.sendFee + prepared.recipientFee > 0 ? (
-        <Notice tone="info" title="You cover all the fees">
-          {`The mint charges ${formatSats(prepared.sendFee)} sat to wrap this gift and ${formatSats(
-            prepared.recipientFee,
-          )} sat when it’s opened. You pay both, so ${draft.recipientName.trim() || 'they'} ${
-            draft.recipientName.trim() ? 'gets' : 'get'
-          } the full ${formatSats(prepared.giftAmount)} sats.`}
-        </Notice>
+        <Notice tone="info" title="You cover all the fees">{feeExplanation(prepared, draft.recipientName.trim())}</Notice>
       ) : null}
       {phase === 'error' && error ? <Notice tone="danger">{error}</Notice> : null}
       {phase === 'review' ? (
@@ -149,6 +143,18 @@ export default function Confirm() {
       ) : null}
     </Screen>
   );
+}
+
+/** Explain only the fees that actually apply. */
+function feeExplanation(p: PreparedSend, recipient: string): string {
+  const parts = [
+    p.sendFee > 0 ? `${satsLabel(p.sendFee)} to wrap this gift` : null,
+    p.recipientFee > 0 ? `${satsLabel(p.recipientFee)} when it’s opened` : null,
+  ].filter(Boolean);
+  const who = recipient || 'they';
+  const verb = recipient ? 'gets' : 'get';
+  const pay = parts.length > 1 ? 'You pay both' : 'You pay it';
+  return `The mint charges ${parts.join(' and ')}. ${pay}, so ${who} ${verb} the full ${satsLabel(p.giftAmount)}.`;
 }
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

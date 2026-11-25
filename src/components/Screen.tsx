@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, Platform, ScrollView, StyleSheet, View, type KeyboardEvent, type ViewStyle } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, space } from '../theme';
 
 interface Props {
@@ -12,8 +12,33 @@ interface Props {
   edges?: ('top' | 'bottom')[];
 }
 
+/**
+ * Bottom inset that keeps the footer above the iOS keyboard.
+ *
+ * KeyboardAvoidingView (and measureInWindow) get this wrong inside iOS sheet
+ * modals: coordinates are relative to the sheet, which sits lower than the
+ * window, so the send flow's Continue button stayed hidden. Every screen and
+ * sheet reaches the bottom of the display, so the overlap is simply the
+ * keyboard height minus the bottom safe-area inset this container already pads.
+ */
+function useKeyboardInset(bottomSafeArea: number) {
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return; // Android resizes the window itself
+    const subs = [
+      Keyboard.addListener('keyboardWillShow', (e: KeyboardEvent) => setKeyboardHeight(e.endCoordinates.height)),
+      Keyboard.addListener('keyboardWillHide', () => setKeyboardHeight(0)),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, []);
+  return Math.max(0, keyboardHeight - bottomSafeArea);
+}
+
 /** Page shell: safe area, cream background, max width for web/tablet, sticky footer for primary actions. */
 export function Screen({ children, footer, scroll = true, background = colors.cream, contentStyle, edges = ['top', 'bottom'] }: Props) {
+  const insets = useSafeAreaInsets();
+  const keyboardInset = useKeyboardInset(edges.includes('bottom') ? insets.bottom : 0);
+
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[styles.content, contentStyle]}
@@ -28,12 +53,12 @@ export function Screen({ children, footer, scroll = true, background = colors.cr
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: background }]} edges={edges}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[styles.fill, { paddingBottom: keyboardInset }]}>
         <View style={styles.column}>
           {body}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

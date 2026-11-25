@@ -42,6 +42,11 @@ export function formatSats(sats: number | bigint, locale = 'en-US'): string {
     : Math.trunc(sats).toLocaleString(locale);
 }
 
+/** "1 sat", "2,100 sats". */
+export function satsLabel(sats: number): string {
+  return `${formatSats(sats)} ${sats === 1 ? 'sat' : 'sats'}`;
+}
+
 /** Convert anything with toNumber()/toBigInt() (cashu-ts Amount) or a number into safe integer sats. */
 export function toSats(amount: { toNumber(): number } | number | bigint | string): number {
   if (typeof amount === 'number') return amount;

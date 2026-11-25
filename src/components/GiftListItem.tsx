@@ -27,10 +27,15 @@ export function GiftListItem({ gift, onPress }: { gift: Gift; onPress?: () => vo
         </Text>
         <GiftStatusBadge gift={gift} />
       </View>
-      <Text style={[styles.amount, { color: sent ? colors.ink : colors.success }]}>
-        {sent ? '−' : '+'}
-        {formatSats(gift.amount)}
-      </Text>
+      {/* Taken-back or failed gifts never moved money: no sign, struck through. */}
+      {gift.status === 'reclaimed' || gift.status === 'failed' ? (
+        <Text style={[styles.amount, styles.void]}>{formatSats(gift.amount)}</Text>
+      ) : (
+        <Text style={[styles.amount, { color: sent ? colors.ink : colors.success }]}>
+          {sent ? '−' : '+'}
+          {formatSats(gift.amount)}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -50,4 +55,5 @@ const styles = StyleSheet.create({
   who: { ...font.label, fontSize: 16, color: colors.ink },
   meta: { ...font.small, color: colors.inkMuted },
   amount: { ...font.label, fontSize: 16 },
+  void: { color: colors.inkMuted, textDecorationLine: 'line-through' },
 });

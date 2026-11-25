@@ -3,7 +3,8 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Share, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { Confetti } from '../../components/Confetti';
 import { GiftCard } from '../../components/GiftCard';
 import { GiftEnvelope } from '../../components/GiftEnvelope';
 import { Notice } from '../../components/Notice';
@@ -85,7 +86,9 @@ export default function ClaimGift() {
         <View style={styles.center}>
           <Text style={styles.bigEmoji}>🔍</Text>
           <Text style={styles.title}>{friendlyMessage.invalid_token}</Text>
-          <Text style={styles.body}>Ask the sender to share the full link again. Make sure nothing was cut off when copying.</Text>
+          <Text style={styles.body}>
+            Ask the sender to share the full link again. Make sure nothing was cut off when copying.
+          </Text>
         </View>
       </Screen>
     );
@@ -188,40 +191,50 @@ export default function ClaimGift() {
 
   if (phase === 'success') {
     return (
-      <Screen
-        background={theme.background}
-        footer={
-          <>
-            <PrimaryButton label="View my balance" onPress={() => router.replace('/home')} />
-            <PrimaryButton label="Send a thank you" variant="secondary" onPress={sendThanks} />
-          </>
-        }
-      >
-        <View style={styles.center}>
-          <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.bigEmoji}>
-            🎉
-          </Animated.Text>
-          <Animated.View entering={FadeInDown.delay(150)} style={{ alignItems: 'center' }}>
-            <Text style={[styles.kicker, { color: theme.accent }]}>YOU GOT THE GIFT!</Text>
-            <Text style={[styles.amount, { color: theme.ink }]}>+{formatSats(received || info.amount)} sats</Text>
-            {presentation.senderName ? <Text style={[styles.body, { color: theme.ink }]}>From {presentation.senderName}</Text> : null}
-            <Text style={[styles.body, { color: theme.ink }]}>Your gift has been added to your wallet.</Text>
-          </Animated.View>
-          {!secureStorage.isHardwareBacked ? (
-            <View style={{ marginTop: space.lg, width: '100%' }}>
-              <Notice tone="warning" title="Keep it safe">
-                This wallet lives in your browser. Save your recovery phrase so you don’t lose your sats.
-              </Notice>
-              <PrimaryButton label="Save recovery phrase" variant="secondary" onPress={() => router.push('/backup')} style={{ marginTop: space.sm }} />
-            </View>
-          ) : null}
-        </View>
-      </Screen>
+      <View style={{ flex: 1 }}>
+        <Screen
+          background={theme.background}
+          footer={
+            <>
+              <PrimaryButton label="View my balance" onPress={() => router.replace('/home')} />
+              <PrimaryButton label="Send a thank you" variant="secondary" onPress={sendThanks} />
+            </>
+          }
+        >
+          <View style={styles.center}>
+            <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.bigEmoji}>
+              🎉
+            </Animated.Text>
+            <Animated.View entering={FadeInDown.delay(150)} style={{ alignItems: 'center' }}>
+              <Text style={[styles.kicker, { color: theme.accent }]}>YOU GOT THE GIFT!</Text>
+              <Text style={[styles.amount, { color: theme.ink }]}>+{formatSats(received || info.amount)} sats</Text>
+              {presentation.senderName ? (
+                <Text style={[styles.body, { color: theme.ink }]}>From {presentation.senderName}</Text>
+              ) : null}
+              <Text style={[styles.body, { color: theme.ink }]}>Your gift has been added to your wallet.</Text>
+            </Animated.View>
+            {!secureStorage.isHardwareBacked ? (
+              <View style={{ marginTop: space.lg, width: '100%' }}>
+                <Notice tone="warning" title="Keep it safe">
+                  This wallet lives in your browser. Save your recovery phrase so you don’t lose your sats.
+                </Notice>
+                <PrimaryButton
+                  label="Save recovery phrase"
+                  variant="secondary"
+                  onPress={() => router.push('/backup')}
+                  style={{ marginTop: space.sm }}
+                />
+              </View>
+            ) : null}
+          </View>
+        </Screen>
+        <Confetti colors={theme.confetti} />
+      </View>
     );
   }
 
   const card = (
-    <Animated.View entering={FadeIn.duration(250)}>
+    <Animated.View entering={ZoomIn.springify().damping(14).stiffness(140)}>
       <GiftCard
         theme={presentation.theme}
         amount={info.amount}
@@ -236,6 +249,7 @@ export default function ClaimGift() {
     return (
       <Screen
         background={theme.background}
+        contentStyle={styles.centered}
         footer={
           alreadyMine ? (
             <PrimaryButton label="View my balance" onPress={() => router.replace('/home')} />
@@ -313,8 +327,8 @@ export default function ClaimGift() {
       >
         <Text style={styles.title}>Receive in your Cashu wallet</Text>
         <Text style={styles.body}>
-          Copy the gift token and paste it into your wallet’s “Receive ecash” screen. The sender included a little
-          extra to cover the mint’s claim fee.
+          Copy the gift token and paste it into your wallet’s “Receive ecash” screen. The sender included a little extra
+          to cover the mint’s claim fee.
         </Text>
         <View style={styles.tech}>
           <Text style={styles.techLabel}>Mint</Text>
@@ -350,8 +364,8 @@ export default function ClaimGift() {
           </Text>
         </View>
         <Notice tone="info">
-          A mint is the service that issues this digital cash. Your sats are only as reliable as the mint that issued them.
-          Only continue if you trust the sender.
+          A mint is the service that issues this digital cash. Your sats are only as reliable as the mint that issued
+          them. Only continue if you trust the sender.
         </Notice>
       </Screen>
     );
@@ -387,7 +401,9 @@ export default function ClaimGift() {
         <Text style={styles.bigEmoji}>{kind === 'already_spent' ? '📭' : '😕'}</Text>
         <Text style={styles.title}>{friendlyMessage[kind]}</Text>
         {kind === 'already_spent' ? (
-          <Text style={styles.body}>Someone already opened this gift. If that wasn’t you, ask the sender to check.</Text>
+          <Text style={styles.body}>
+            Someone already opened this gift. If that wasn’t you, ask the sender to check.
+          </Text>
         ) : null}
       </View>
     </Screen>
@@ -395,6 +411,7 @@ export default function ClaimGift() {
 }
 
 const styles = StyleSheet.create({
+  centered: { justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
   brand: { ...font.label, letterSpacing: 4 },
   title: { ...font.title, color: colors.ink, textAlign: 'center', marginTop: space.sm },

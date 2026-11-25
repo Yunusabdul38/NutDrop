@@ -62,10 +62,14 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     alignItems: 'center',
     overflow: 'hidden',
+    // Visible edge even when the page uses the same theme colour (claim screen).
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.75)',
     ...shadow.card,
   },
   compact: { paddingTop: space.lg, paddingBottom: space.lg },
-  ribbon: { position: 'absolute', top: 0, bottom: 0, width: 18, opacity: 0.35 },
+  // Ribbon runs down the left edge so it never sits under the amount or message.
+  ribbon: { position: 'absolute', top: 0, bottom: 0, left: 22, width: 14, opacity: 0.45 },
   dot: { position: 'absolute', borderRadius: 999, opacity: 0.8 },
   emoji: { fontSize: 56, marginBottom: space.sm },
   kicker: { ...font.small, fontWeight: '800', letterSpacing: 1.5, marginBottom: space.sm, textAlign: 'center' },

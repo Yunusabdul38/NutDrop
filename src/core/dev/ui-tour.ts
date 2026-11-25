@@ -73,7 +73,8 @@ export async function runUiTour(): Promise<void> {
     useDraftStore.getState().set({ result: { giftId: gift.id, url } });
     await useAppStore.getState().refreshGifts();
     router.push('/send/success');
-    await mark('send-success');
+    await mark('send-success-confetti', 700);
+    await mark('send-success', 500);
 
     router.dismissTo('/gifts');
     await mark('gifts');
