@@ -17,4 +17,7 @@ export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.ve
 export const IS_TEST_MINT = /testnut/i.test(DEFAULT_MINT_URL);
 
 /** Base URL of the NutDrop API (gift email endpoint). No trailing slash. */
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787').replace(/\/+$/, '');
+/** Download link for the Android app (a redirect on the live site to the latest APK; see vercel.json). */
+export const ANDROID_APP_URL = `${SITE_URL}/android`;
+
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://nutdrop.vercel.app').replace(/\/+$/, '');

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { ArrowRight, Check } from 'lucide-react-native';
+import { ArrowRight, Check, Download } from 'lucide-react-native';
+import { ANDROID_APP_URL } from '../config';
 import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -170,10 +171,16 @@ export default function Welcome() {
           </View>
           {error ? <Notice tone="danger">{error}</Notice> : null}
           {isWeb ? (
-            <Notice tone="info" title="Got a gift link?">
-              Open it on your phone. Gifts open right in your browser, and you can claim them in the NutDrop app or any
-              Cashu wallet.
-            </Notice>
+            <>
+              <PrimaryButton
+                label="Get NutDrop for Android"
+                icon={Download}
+                onPress={() => globalThis.location.assign(ANDROID_APP_URL)}
+              />
+              <Text style={styles.webNote}>
+                Free, with test sats to try it. iPhone app coming soon. Got a gift link? Open it on your phone.
+              </Text>
+            </>
           ) : last ? (
             <>
               <PrimaryButton label="Create my wallet" onPress={onCreate} loading={busy} />
@@ -194,6 +201,7 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
+  webNote: { ...type.caption, textAlign: 'center' },
   fill: { flex: 1, backgroundColor: colors.paper },
   column: { flex: 1, alignSelf: 'center' },
   header: {

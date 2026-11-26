@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Download,
   ArrowDownToLine,
   Check,
   ChevronRight,
@@ -23,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ANDROID_APP_URL } from '../../config';
 import Animated, {
   FadeInDown,
   useAnimatedStyle,
@@ -364,6 +366,14 @@ export default function ClaimGift() {
           onPress={web ? () => globalThis.location.assign(appUrl) : claimWithNewWallet}
           primary
         />
+        {web ? (
+          <OptionRow
+            icon={Download}
+            title="Get the Android app"
+            body="Install NutDrop, then come back and tap Open in NutDrop."
+            onPress={() => globalThis.location.assign(ANDROID_APP_URL)}
+          />
+        ) : null}
         <OptionRow
           icon={WalletCards}
           title="I have a Cashu wallet"

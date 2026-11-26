@@ -1,5 +1,6 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { HandHeart, Smartphone } from 'lucide-react-native';
+import { Download, HandHeart, Smartphone } from 'lucide-react-native';
+import { ANDROID_APP_URL } from '../../../config';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { FundraiserCard } from '../../../components/FundraiserCard';
@@ -91,9 +92,14 @@ export default function FundraiserPage() {
       <Supporters recent={f.recent} />
       {web ? (
         <View style={styles.webNote}>
-          <Notice tone="info">
-            Donating needs the NutDrop app or a Cashu wallet. Install NutDrop, then open this page again.
-          </Notice>
+          <Notice tone="info">Donating needs the NutDrop app. Get it for Android, then open this page again.</Notice>
+          <PrimaryButton
+            label="Get the Android app"
+            icon={Download}
+            variant="secondary"
+            onPress={() => globalThis.location.assign(ANDROID_APP_URL)}
+            style={styles.download}
+          />
         </View>
       ) : null}
     </Screen>
@@ -107,5 +113,6 @@ const styles = StyleSheet.create({
   progress: { ...type.label, color: colors.ink2 },
   story: { marginTop: space.md },
   section: { ...type.title, fontSize: 24, lineHeight: 28, marginTop: space.xl, marginBottom: space.sm },
-  webNote: { marginTop: space.lg },
+  webNote: { marginTop: space.lg, gap: space.md },
+  download: { alignSelf: 'stretch' },
 });
