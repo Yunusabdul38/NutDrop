@@ -8,7 +8,7 @@ It also does two things a plain transfer can't: **giveaways locked behind a ridd
 
 Built for **[Nut November 2026](https://nutnovember.org)** · Tracks: *The Nuttiest Idea*, *Golden Nut*, *Best Design Nut*.
 
-**Live:** [nutdrop.vercel.app](https://nutdrop.vercel.app) (claim and fundraiser pages + API) · Demo video and thumbnail: [`video/`](video/) (`npm run render`, `npm run thumbnail`).
+**Android app:** [nutdrop.vercel.app/android](https://nutdrop.vercel.app/android) (install the APK, test sats only) · **Live:** [nutdrop.vercel.app](https://nutdrop.vercel.app) (claim and fundraiser pages + API) · Demo video and thumbnail: [`video/`](video/) (`npm run render`, `npm run thumbnail`).
 
 ## The problem
 
@@ -64,6 +64,8 @@ A small **API** (`server/`, deployed as a Vercel Function at [nutdrop.vercel.app
 | Video | Remotion (React → MP4), synthesised soundtrack |
 
 ## Run it (reviewer guide)
+
+**Fastest way to try it:** on an Android phone, open [nutdrop.vercel.app/android](https://nutdrop.vercel.app/android) and install the APK (allow installs from your browser when asked). The steps below are for running it from source.
 
 NutDrop is a native app with a real Cashu wallet (SQLite, SecureStore, camera), so it runs as a **development build**. **Expo Go will not work.** Everything below uses the free public **test mint**, whose Lightning invoices pay themselves: no real money is involved.
 

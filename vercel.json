@@ -9,14 +9,32 @@
       "includeFiles": "db/migrations/**"
     }
   },
+  "redirects": [
+    {
+      "source": "/android",
+      "destination": "https://expo.dev/accounts/yunusabdul38/projects/nutdrop/builds/78e959f5-7087-4bef-ac22-1ca573fdea45",
+      "permanent": false
+    }
+  ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/router?path=:path*" },
-    { "source": "/((?!api/|\\.well-known/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api/router?path=:path*"
+    },
+    {
+      "source": "/((?!api/|\\.well-known/).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/.well-known/(.*)",
-      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
     }
   ]
 }
