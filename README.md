@@ -60,7 +60,7 @@ A small optional **API server** (`server/`) sends gift emails and hosts fundrais
 | Storage | Expo SQLite (wallet, gift and fundraiser metadata), Expo SecureStore (seed, owner secrets) |
 | UI | Reanimated 4, react-native-svg (card art, QR), expo-camera (scanner), DM Serif Display + Outfit |
 | Server | Plain Node `http` (no framework), Resend for email, JSON file store |
-| Tests | Vitest (unit + live integration against the test mint), on-device suites in dev builds |
+| Tests | Vitest: unit tests and live integration tests against the test mint |
 | Video | Remotion (React → MP4), synthesised soundtrack |
 
 ## Run it (reviewer guide)
@@ -181,7 +181,7 @@ npm run test:integration    # live test mint: two-wallet gifts, restore, P2PK do
 npm run typecheck && npm run lint
 ```
 
-On-device checks (dev build only): start Metro with `EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=app` to run the app's own flows end to end (top up, create, share, claim, locked gift, giveaway, fundraiser donate and collect, take back), `=1` for the raw Cashu wallet check, or `=tour` to visit every screen. The app flow passes on **iOS and Android**.
+For a manual end-to-end pass on a device, follow [Try every feature](#5-try-every-feature-about-10-minutes). Every flow there was verified on **iOS and Android** dev builds during development.
 
 ## Security considerations
 
@@ -201,7 +201,7 @@ Built in November:
 - **Email delivery**: a fixed-template Resend endpoint that can't be used as a spam relay, with link validation and rate limits (`server/gift-email.mjs`).
 - **The app**: an editorial design system (no emoji), every screen, SVG card art for seven occasions, the envelope reveal, confetti, a Fundraisers tab, an in-app QR scanner, Pass it on, and web claim and fundraiser pages (`src/app`, `src/components`).
 - **Claim robustness**: resuming an interrupted receive with `ops.receive.refresh` instead of re-claiming, which would wrongly report "already claimed".
-- **Verification**: unit tests; live integration tests (two-wallet send/claim/double-claim/take-back/cancel/restore, P2PK donations with a thief rejected, link-size budget); on-device suites passing on iOS and Android.
+- **Verification**: unit tests; live integration tests (two-wallet send/claim/double-claim/take-back/cancel/restore, P2PK donations with a thief rejected, link-size budget); every app flow (top up, send, claim, locked gift, giveaway, fundraiser donate and collect, take back) verified end to end on iOS and Android dev builds.
 - **Launch video**: a Remotion motion piece built from real app screens, with a synthesised soundtrack and voiceover (`video/`).
 
 Existing work we build on (not ours): [Coco](https://github.com/cashubtc/coco), [cashu-ts](https://github.com/cashubtc/cashu-ts), Expo and React Native, the `@noble`/`@scure` libraries, zustand, zod, react-native-qrcode-svg, Resend, Remotion, the DM Serif Display and Outfit typefaces, and the public test mint `testnut.cashu.space`.

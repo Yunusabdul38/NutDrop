@@ -57,7 +57,6 @@
 | `/fund/[id]`, `/fund/[id]/donate` | public fundraiser page (app + web); donate flow |
 | `/scan` | in-app QR scanner (gift and fundraiser codes) |
 | `/topup` | add test sats via a Lightning invoice |
-| `/dev/*` | dev-only on-device checks and UI tour (not shipped) |
 
 ## Server (`server/`)
 

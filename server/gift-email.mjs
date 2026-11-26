@@ -109,7 +109,7 @@ ${v.locked ? `<tr><td style="padding-top:20px"><div style="background:#FFFDF9;bo
 export async function handleGiftEmail(body, ctx) {
   const { env } = ctx;
   if (!env.RESEND_API_KEY) return { status: 503, json: { error: 'Email isn’t set up on this server yet.' } };
-  const v = validate(body, env.EXPO_PUBLIC_SITE_URL ?? env.EXPO_PUBLIC_GIFT_BASE_URL ?? 'https://nutdrop.app');
+  const v = validate(body, env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.app');
   if (v.error) return { status: 400, json: { error: v.error } };
   if (!allow(`ip:${ctx.ip}`, LIMITS.perIpPerHour) || !allow(`to:${v.to}`, LIMITS.perRecipientPerHour)) {
     return { status: 429, json: { error: 'Too many emails right now. Try again later or share the link instead.' } };

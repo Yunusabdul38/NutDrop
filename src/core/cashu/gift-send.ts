@@ -5,7 +5,7 @@ import { estimateRecipientFee, inputFee } from './fees';
 
 /**
  * Pure Coco logic for preparing a gift send. No Expo imports, so it runs in
- * the app, in the on-device self-test, and in Node integration tests alike.
+ * the app and in the Node integration tests alike.
  */
 
 export interface PreparedSend {

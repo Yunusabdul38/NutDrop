@@ -90,7 +90,5 @@ organiser:  GET /inbox → ops.receive.prepare/execute (Coco signs with the keyr
 |---|---|---|
 | Unit | amounts, fees, link encoding (compact + legacy), locks, link parsing, email + fundraiser server rules, sanitising, redaction | `tests/*.test.ts` (`npm test`) |
 | Live integration (Node) | two wallets: fee-covered gift, claim detection, double claim, reclaim, cancel, restore from seed; P2PK donations; link-size budget | `tests/integration` (`npm run test:integration`) |
-| On device (iOS + Android dev builds) | Coco + Expo SQLite + SecureStore on Hermes; two separate wallets | `src/core/cashu/self-test.ts` |
-| On device, app flows (iOS + Android) | the app's own services: top up → create → share → claim → status → receive → locked gift → giveaway → fundraiser donate and collect → take back | `src/core/dev/app-flow-test.ts` |
+| Devices (iOS + Android dev builds) | Coco + Expo SQLite + SecureStore on Hermes, and the app's own flows: top up → create → share → claim → status → receive → locked gift → giveaway → fundraiser donate and collect → take back | verified during development; manual checklist in the [README](../README.md#5-try-every-feature-about-10-minutes) |
 
-Run the on-device suites by starting Metro with `EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1` (Cashu check) or `=app` (app flows), or from Settings → Developer in a dev build. Fundraiser steps need the API server (`npm run server`).

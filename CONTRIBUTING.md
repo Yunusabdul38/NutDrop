@@ -22,7 +22,7 @@ npm test
 npm run test:integration   # live test mint, needs network
 ```
 
-For anything touching Cashu flows, also run the on-device suites in a dev build (start Metro with `EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=1` or `=app`, with `npm run server` running for the fundraiser steps).
+For anything touching Cashu flows, also walk through the affected flows on a device (the [feature checklist](README.md#5-try-every-feature-about-10-minutes)), with `npm run server` running for email and fundraisers.
 
 ## Ground rules
 

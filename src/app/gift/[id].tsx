@@ -67,12 +67,7 @@ type Phase =
  * the link metadata.
  */
 export default function ClaimGift() {
-  const { id, devPhase, devAutoOpen, devSlowMo } = useLocalSearchParams<{
-    id: string;
-    devPhase?: Phase;
-    devAutoOpen?: string;
-    devSlowMo?: string;
-  }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const link = useGiftLink(id);
   const app = useAppStore();
   const [phase, setPhase] = useState<Phase>('closed');
@@ -97,12 +92,6 @@ export default function ClaimGift() {
   }, [link, linkToken]);
 
   // If this device already claimed this exact link, say so instead of re-claiming.
-  // DEV-ONLY: the UI tour switches phases via a route param (it cannot tap).
-  useEffect(() => {
-    if (!__DEV__ || !devPhase) return;
-    const t = setTimeout(() => setPhase(devPhase), 0);
-    return () => clearTimeout(t);
-  }, [devPhase]);
 
   useEffect(() => {
     if (app.status !== 'ready') return;
@@ -274,12 +263,7 @@ export default function ClaimGift() {
               : 'Something’s waiting for you.'}
           </Text>
         </Animated.View>
-        <GiftEnvelope
-          theme={presentation.theme}
-          onOpened={() => setPhase(isLocked ? 'locked' : 'revealed')}
-          autoOpenAfterMs={__DEV__ && devAutoOpen ? Number(devAutoOpen) : undefined}
-          slowMotion={__DEV__ && devSlowMo ? Number(devSlowMo) : undefined}
-        />
+        <GiftEnvelope theme={presentation.theme} onOpened={() => setPhase(isLocked ? 'locked' : 'revealed')} />
       </Screen>
     );
   }

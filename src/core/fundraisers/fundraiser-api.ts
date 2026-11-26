@@ -25,7 +25,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiCall<T>(path: string, init: RequestInit & { ownerSecret?: string } = {}): Promise<T> {
+async function apiCall<T>(path: string, init: RequestInit & { ownerSecret?: string } = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {

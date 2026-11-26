@@ -21,10 +21,6 @@ import { GiftArt } from './GiftArt';
 interface Props {
   theme: GiftTheme;
   onOpened: () => void;
-  /** DEV-ONLY: open automatically after this many ms (lets the UI tour capture the animation). */
-  autoOpenAfterMs?: number;
-  /** DEV-ONLY: stretch the opening animation by this factor. */
-  slowMotion?: number;
 }
 
 const PAPER = '#EFE5D3';
@@ -36,7 +32,7 @@ const SEAM = '#D6C6AA';
  * the liner, and the card slides out. ~1.1s, with haptics on each beat.
  * Reduce Motion: a short cross-fade instead.
  */
-export function GiftEnvelope({ theme, onOpened, autoOpenAfterMs, slowMotion }: Props) {
+export function GiftEnvelope({ theme, onOpened }: Props) {
   const t = giftThemes[theme];
   const reduceMotion = useReducedMotion();
   const { width: screenW } = useWindowDimensions();
@@ -72,14 +68,13 @@ export function GiftEnvelope({ theme, onOpened, autoOpenAfterMs, slowMotion }: P
       fade.set(withTiming(0, { duration: 220 }, () => scheduleOnRN(onOpened)));
       return;
     }
-    const k = __DEV__ && slowMotion ? slowMotion : 1; // dev-only slow motion for screenshot review
-    float.set(withTiming(0, { duration: 150 * k }));
-    seal.set(withSequence(withTiming(1.18, { duration: 110 * k }), withTiming(0, { duration: 160 * k })));
-    flapClosed.set(withDelay(200 * k, withTiming(0, { duration: 220 * k, easing: Easing.in(Easing.quad) })));
+    float.set(withTiming(0, { duration: 150 }));
+    seal.set(withSequence(withTiming(1.18, { duration: 110 }), withTiming(0, { duration: 160 })));
+    flapClosed.set(withDelay(200, withTiming(0, { duration: 220, easing: Easing.in(Easing.quad) })));
     flapOpen.set(
       withDelay(
-        420 * k,
-        withTiming(1, { duration: 240 * k, easing: Easing.out(Easing.quad) }, (done) => {
+        420,
+        withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) }, (done) => {
           if (done) scheduleOnRN(tick, Haptics.ImpactFeedbackStyle.Light);
         }),
       ),
@@ -88,23 +83,8 @@ export function GiftEnvelope({ theme, onOpened, autoOpenAfterMs, slowMotion }: P
       'worklet';
       if (done) scheduleOnRN(onOpened);
     };
-    cardRise.set(
-      withDelay(
-        600 * k,
-        k === 1
-          ? withSpring(1, { damping: 14, stiffness: 120 }, finish)
-          : withTiming(1, { duration: 600 * k, easing: Easing.out(Easing.cubic) }, finish),
-      ),
-    );
+    cardRise.set(withDelay(600, withSpring(1, { damping: 14, stiffness: 120 }, finish)));
   };
-
-  useEffect(() => {
-    if (!__DEV__ || autoOpenAfterMs == null) return;
-    const t = setTimeout(open, autoOpenAfterMs);
-    return () => clearTimeout(t);
-    // open is stable for this purpose; run once per request.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOpenAfterMs]);
 
   const hintStyle = useAnimatedStyle(() => ({ opacity: seal.get() >= 1 ? 1 : 0 }));
   const wrapStyle = useAnimatedStyle(() => ({ opacity: fade.get(), transform: [{ translateY: float.get() }] }));

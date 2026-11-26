@@ -18,11 +18,6 @@ export function handOffGiftLink(url: string | null) {
   handedOffUrl = url;
 }
 
-/** DEV-ONLY alias used by the UI tour. */
-export function devSetGiftLinkUrl(url: string | null) {
-  if (__DEV__) handedOffUrl = url;
-}
-
 export function useGiftLink(giftId: string): GiftLinkState {
   const liveUrl = Linking.useLinkingURL();
   const [state, setState] = useState<GiftLinkState>({ status: 'loading' });

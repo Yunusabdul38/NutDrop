@@ -19,8 +19,9 @@ npm run thumbnail         # out/thumbnail.png 1280x720 and out/thumbnail-square.
   render) and the music ducks under each line. Default voice: macOS **Moira**, loudness-normalised to -16 LUFS.
   Another Mac voice: `VOICE="Shelley (English (UK))" npm run render`. For a natural studio-quality narrator, set
   `ELEVENLABS_API_KEY` (and optionally `ELEVENLABS_VOICE_ID`); the script text is then sent to ElevenLabs.
-- **Screens:** `public/shots/*.png` are real iOS simulator captures from the app's dev UI tour
-  (`EXPO_PUBLIC_DEV_AUTORUN_SELFTEST=tour`). Re-capture them after UI changes.
+- **Screens:** `public/shots/*.png` are real iOS simulator screenshots of the app (clean status bar:
+  `xcrun simctl status_bar booted override --time 9:41`; capture: `xcrun simctl io booted screenshot <file>.png`).
+  Re-capture them after UI changes, keeping the same file names.
 - **Story / timing:** `src/NutDrop.tsx` (`TIMELINE` at the bottom). Motion primitives live in `src/motion.tsx`.
 - Rendering uses your installed Google Chrome (see the `--browser-executable` flag in `package.json`).
 - Remotion is free for individuals and small teams; larger companies need a company license.

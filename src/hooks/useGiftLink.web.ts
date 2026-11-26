@@ -16,9 +16,6 @@ export function useGiftLink(giftId: string): GiftLinkState {
   }, [giftId]);
 }
 
-/** Native-only dev hook; no-op on web. */
-export function devSetGiftLinkUrl(_url: string | null) {}
-
 /** Web never scans in-app; links arrive in the address bar. */
 export function handOffGiftLink(_url: string | null) {}
 

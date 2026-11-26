@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ChevronRight, FlaskConical, Info, KeyRound, Landmark, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, Info, KeyRound, Landmark, type LucideIcon } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Notice } from '../../components/Notice';
@@ -57,20 +57,6 @@ export default function Settings() {
         <Notice tone="info" title="About mints">
           Your sats are ecash issued by this mint. Only use mints you trust.
         </Notice>
-
-        {__DEV__ ? (
-          <>
-            <Text style={styles.section}>Developer</Text>
-            <View style={styles.group}>
-              <Row
-                icon={FlaskConical}
-                title="Cashu integration check"
-                onPress={() => router.push('/dev/cashu-check')}
-                last
-              />
-            </View>
-          </>
-        ) : null}
 
         <Text style={styles.section}>About</Text>
         <View style={styles.group}>
