@@ -7,11 +7,11 @@
 export const DEFAULT_MINT_URL = process.env.EXPO_PUBLIC_DEFAULT_MINT_URL ?? 'https://testnut.cashu.space';
 
 /**
- * The live site (the hosted web build), e.g. https://nutdrop.app. No trailing slash.
+ * The live site (the hosted web build), e.g. https://nutdrop.vercel.app. No trailing slash.
  * Every gift link, fundraiser link and QR code points here, and the app opens these
  * links directly when installed (universal links / app links).
  */
-export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.app').replace(/\/+$/, '');
+export const SITE_URL = (process.env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.vercel.app').replace(/\/+$/, '');
 
 /** True when the default mint is a test mint (fake Lightning). Used to show "test sats" UI. */
 export const IS_TEST_MINT = /testnut/i.test(DEFAULT_MINT_URL);

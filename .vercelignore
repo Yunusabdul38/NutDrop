@@ -1,0 +1,9 @@
+ios/
+android/
+video/
+dist/
+.expo/
+server/data/
+docs/
+tests/
+*.log

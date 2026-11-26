@@ -45,3 +45,7 @@ yarn-error.*
 
 # NutDrop API server data (fundraisers, donations)
 server/data/
+
+# Vercel
+.vercel
+.env*

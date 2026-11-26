@@ -5,7 +5,8 @@
 // - Only sends NutDrop's own template. Callers cannot choose the subject, sender or raw body,
 //   so the endpoint cannot be used as a general spam relay.
 // - Only accepts gift links on the configured EXPO_PUBLIC_SITE_URL with a payload fragment.
-// - Rate-limited per client IP and per recipient (in memory; good enough for a single instance).
+// - Rate-limited per client IP and per recipient (shared via the database when ctx.allow is given;
+//   in memory otherwise, e.g. in tests).
 // - Never logs the gift link, the message, or the recipient address.
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -103,15 +104,16 @@ ${v.locked ? `<tr><td style="padding-top:20px"><div style="background:#FFFDF9;bo
 
 /**
  * @param {object} body parsed JSON
- * @param {{ ip: string, env: Record<string,string|undefined>, fetchImpl?: typeof fetch }} ctx
+ * @param {{ ip: string, env: Record<string,string|undefined>, fetchImpl?: typeof fetch, allow?: (key: string, max: number) => Promise<boolean> | boolean }} ctx
  * @returns {Promise<{ status: number, json: object }>}
  */
 export async function handleGiftEmail(body, ctx) {
   const { env } = ctx;
   if (!env.RESEND_API_KEY) return { status: 503, json: { error: 'Email isn’t set up on this server yet.' } };
-  const v = validate(body, env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.app');
+  const v = validate(body, env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.vercel.app');
   if (v.error) return { status: 400, json: { error: v.error } };
-  if (!allow(`ip:${ctx.ip}`, LIMITS.perIpPerHour) || !allow(`to:${v.to}`, LIMITS.perRecipientPerHour)) {
+  const limit = ctx.allow ?? allow;
+  if (!(await limit(`email-ip:${ctx.ip}`, LIMITS.perIpPerHour)) || !(await limit(`email-to:${v.to}`, LIMITS.perRecipientPerHour))) {
     return { status: 429, json: { error: 'Too many emails right now. Try again later or share the link instead.' } };
   }
   const { subject, html, text } = renderEmail(v);

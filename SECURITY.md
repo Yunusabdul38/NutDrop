@@ -9,5 +9,5 @@ Include what you found, how to reproduce it, and the impact. For example: a toke
 - NutDrop is hackathon software. Use the default **test mint** and test amounts; don't put real value on it yet.
 - A gift link is a bearer instrument by design: anyone holding it can claim it. That is documented behaviour, not a vulnerability. See [docs/security.md](docs/security.md).
 - Offline guessing of a locked gift's answer by someone who has the link is a documented limit. Report it only if it is much cheaper than scrypt with the stored parameters allows.
-- The API server (`server/`) is a single-instance reference implementation with in-memory rate limits.
+- The API (`server/`, deployed on Vercel with Neon Postgres) is hackathon-grade: rate limits are per IP and per recipient, stored in Postgres.
 - Issues in Coco, cashu-ts or a mint should also be reported upstream.

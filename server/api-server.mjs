@@ -1,92 +1,42 @@
-// NutDrop API server (single instance): gift emails + fundraisers.
+// NutDrop API for local development: gift emails + fundraisers.
 // Run: npm run server   (reads .env; listens on PORT or 8787)
+// Without DATABASE_URL it uses PGlite stored in server/data/pglite.
 import { Buffer } from 'node:buffer';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { createStore, handleFundraisers } from './fundraisers.mjs';
-import { handleGiftEmail } from './gift-email.mjs';
+import { CORS_HEADERS, handleApi, MAX_BODY } from './app.mjs';
 
 const PORT = Number(process.env.PORT ?? 8787);
-const MAX_BODY = 64 * 1024;
-const DATA_FILE = process.env.NUTDROP_DATA_FILE ?? fileURLToPath(new URL('./data/fundraisers.json', import.meta.url));
-const store = createStore(DATA_FILE);
-
-const hits = new Map();
-function allow(key, maxPerHour) {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < 3_600_000);
-  if (recent.length >= maxPerHour) {
-    hits.set(key, recent);
-    return false;
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  return true;
+if (!process.env.DATABASE_URL && !process.env.NUTDROP_PGLITE_DIR) {
+  process.env.NUTDROP_PGLITE_DIR = fileURLToPath(new URL('./data/pglite', import.meta.url));
 }
 
-async function readJson(req) {
+async function readText(req) {
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw Object.assign(new Error('too large'), { status: 413 });
+    if (size > MAX_BODY) return 'x'.repeat(MAX_BODY + 1); // handleApi answers 413
     chunks.push(chunk);
   }
-  if (!chunks.length) return {};
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    throw Object.assign(new Error('bad json'), { status: 400 });
-  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 const server = http.createServer(async (req, res) => {
-  const send = (status, json) => {
-    res.writeHead(status, {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Owner-Secret',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    });
-    res.end(status === 204 ? undefined : JSON.stringify(json));
-  };
-  if (req.method === 'OPTIONS') return send(204, {});
-  const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-  const ip = req.socket.remoteAddress ?? 'unknown';
-
-  try {
-    if (path === '/health') return send(200, { ok: true, email: !!process.env.RESEND_API_KEY });
-
-    if (path === '/api/gift-email') {
-      if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
-      const { status, json } = await handleGiftEmail(await readJson(req), { ip, env: process.env });
-      return send(status, json);
-    }
-
-    if (path.startsWith('/api/fundraisers')) {
-      const body = req.method === 'POST' ? await readJson(req) : undefined;
-      const headers = { 'x-owner-secret': req.headers['x-owner-secret'] };
-      const result = handleFundraisers(
-        { method: req.method ?? 'GET', path, body, headers, ip },
-        { store, env: process.env, allow },
-      );
-      if (result) return send(result.status, result.json);
-    }
-
-    return send(404, { error: 'Not found' });
-  } catch (err) {
-    const status = err?.status ?? 500;
-    // Never log request bodies: they contain gift links or tokens.
-    if (status === 500) console.warn('[api] unexpected error');
-    return send(status, {
-      error: status === 413 ? 'Request too large.' : status === 400 ? 'Invalid JSON.' : 'Something went wrong.',
-    });
-  }
+  const result = await handleApi({
+    method: req.method ?? 'GET',
+    path: new URL(req.url ?? '/', 'http://localhost').pathname,
+    headers: { 'x-owner-secret': req.headers['x-owner-secret'] },
+    bodyText: req.method === 'POST' ? await readText(req) : '',
+    ip: req.socket.remoteAddress ?? 'unknown',
+  });
+  res.writeHead(result.status, CORS_HEADERS);
+  res.end(result.status === 204 || !result.json ? undefined : JSON.stringify(result.json));
 });
 
 server.listen(PORT, () => {
+  const store = process.env.DATABASE_URL ? 'Postgres (DATABASE_URL)' : `PGlite at ${process.env.NUTDROP_PGLITE_DIR}`;
   console.log(
-    `[api] listening on http://localhost:${PORT} (email ${process.env.RESEND_API_KEY ? 'enabled' : 'NOT configured'}; data ${DATA_FILE})`,
+    `[api] listening on http://localhost:${PORT} (email ${process.env.RESEND_API_KEY ? 'enabled' : 'NOT configured'}; data: ${store})`,
   );
 });

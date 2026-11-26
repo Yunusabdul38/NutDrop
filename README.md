@@ -8,7 +8,7 @@ It also does two things a plain transfer can't: **giveaways locked behind a ridd
 
 Built for **[Nut November 2026](https://nutnovember.org)** · Tracks: *The Nuttiest Idea*, *Golden Nut*, *Best Design Nut*.
 
-Demo video and thumbnail: [`video/`](video/) (`npm run render`, `npm run thumbnail`).
+**Live:** [nutdrop.vercel.app](https://nutdrop.vercel.app) (claim and fundraiser pages + API) · Demo video and thumbnail: [`video/`](video/) (`npm run render`, `npm run thumbnail`).
 
 ## The problem
 
@@ -48,7 +48,7 @@ https://<site>/gift/<id>#4.<card+lock>.<cipher>        envelope → card → (an
 - **Compact links, scannable QR codes.** Tokens are encoded without DLEQ proofs and never double-encoded: a real gift link is ~730 characters (locked ~900), about half the naive size.
 - **Honest status.** "Claimed" only when the mint says so; "Status unavailable" when it can't be checked.
 
-A small optional **API server** (`server/`) sends gift emails and hosts fundraiser mailboxes. It never sees an unlocked gift token: emailed links are passed through, and fundraiser donations are locked to the organiser.
+A small **API** (`server/`, deployed as a Vercel Function at [nutdrop.vercel.app](https://nutdrop.vercel.app)) sends gift emails and hosts fundraiser mailboxes. It never sees an unlocked gift token: emailed links are passed through, and fundraiser donations are locked to the organiser.
 
 ## Tech stack
 
@@ -59,7 +59,7 @@ A small optional **API server** (`server/`) sends gift emails and hosts fundrais
 | Crypto | `@noble/ciphers` (AES-GCM), `@noble/hashes` (scrypt, SHA-256), `@scure/bip39` |
 | Storage | Expo SQLite (wallet, gift and fundraiser metadata), Expo SecureStore (seed, owner secrets) |
 | UI | Reanimated 4, react-native-svg (card art, QR), expo-camera (scanner), DM Serif Display + Outfit |
-| Server | Plain Node `http` (no framework), Resend for email, JSON file store |
+| Server | Vercel Functions (Node.js), Neon Postgres via `pg` (PGlite locally), Resend for email |
 | Tests | Vitest: unit tests and live integration tests against the test mint |
 | Video | Remotion (React → MP4), synthesised soundtrack |
 
@@ -81,28 +81,19 @@ npm install
 cp .env.example .env
 ```
 
-The defaults in `.env` work as they are for a local review. Only email needs a key (see [Email delivery](#email-delivery)).
+The defaults in `.env.example` point the app at the hosted site and API (`https://nutdrop.vercel.app`), so **email and fundraisers work without running anything else**.
 
-### 3. Start the API server (email + fundraisers)
-
-```bash
-npm run server        # http://localhost:8787 — keep this terminal open
-```
-
-Gifts, claims, locks and giveaways work without it; **email** and **fundraisers** need it.
-
-### 4. Build and launch the app
+### 3. Build and launch the app
 
 ```bash
 npx expo run:ios                  # iOS Simulator
 # or
 npx expo run:android              # Android emulator
-adb reverse tcp:8787 tcp:8787     # Android only: lets the emulator reach the API server
 ```
 
 This compiles the app, installs it and starts Metro. To relaunch later without rebuilding: `npm start`, then open NutDrop on the device.
 
-### 5. Try every feature (about 10 minutes)
+### 4. Try every feature (about 10 minutes)
 
 **Tip:** run iOS and Android side by side. Each has its own wallet, and both share your Mac's clipboard, so you can **send on one and claim on the other**: copy the link, then on the other device tap the **scan** button and choose **Paste a link**. With one device you can still open your own link; the gift just comes back to you.
 
@@ -122,7 +113,7 @@ This compiles the app, installs it and starts Metro. To relaunch later without r
 | Symptom | Fix |
 |---|---|
 | "No development build" or Expo Go opens | Use `npx expo run:ios` / `run:android`; Expo Go can't load the native modules. |
-| Email or fundraiser says it can't reach NutDrop | `npm run server` must be running; on Android also run `adb reverse tcp:8787 tcp:8787`. |
+| Email or fundraiser says it can't reach NutDrop | Check `EXPO_PUBLIC_API_URL` in `.env` (default `https://nutdrop.vercel.app`) and your network. If you point it at a local `npm run server`, Android also needs `adb reverse tcp:8787 tcp:8787`. |
 | First launch sits on the logo for a while | The wallet is connecting to the test mint for the first time; it's faster afterwards. Check your network. |
 | "There was a problem loading the project" | Another Metro server owns port 8081. Run `npx expo start --port 8085`, then open NutDrop and pick that server (or stop the other one). |
 | A shared `https://…` link opens a browser 404 | The links point at `EXPO_PUBLIC_SITE_URL`, which only works once the web build is hosted there. In the app, use **Paste a link** instead. |
@@ -133,7 +124,8 @@ This compiles the app, installs it and starts Metro. To relaunch later without r
 |---|---|---|
 | `EXPO_PUBLIC_SITE_URL` | `https://nutdrop.app` | **The live site.** Every gift link, fundraiser link and QR code points here, and Android/iOS link handling is generated from it. Must be a domain you control. Changing it needs a new app build. |
 | `EXPO_PUBLIC_DEFAULT_MINT_URL` | `https://testnut.cashu.space` | Trusted mint for gifts. Testnut = fake Lightning, **test sats only**. |
-| `EXPO_PUBLIC_API_URL` | `http://localhost:8787` | Where the app reaches the API server. Android emulator: `adb reverse tcp:8787 tcp:8787`. |
+| `EXPO_PUBLIC_API_URL` | `https://nutdrop.vercel.app` | Where the app reaches the API. For server development: `http://localhost:8787` with `npm run server` (Android emulator: `adb reverse tcp:8787 tcp:8787`). |
+| `DATABASE_URL` | — | Server only. Postgres for fundraisers and rate limits. Set by the Neon integration on Vercel; locally, leave it unset to use PGlite in `server/data/pglite`. |
 | `RESEND_API_KEY` | — | Server only. Enables gift emails. |
 | `RESEND_FROM_EMAIL` | `NutDrop <onboarding@resend.dev>` | Server only. Until you verify a domain in Resend, mail only reaches the Resend account owner. |
 | `APPLE_TEAM_ID` | — | Optional. Adds iOS universal links and writes `apple-app-site-association`. |
@@ -141,13 +133,27 @@ This compiles the app, installs it and starts Metro. To relaunch later without r
 
 `EXPO_PUBLIC_*` values are bundled into the app and are not secret. The others never leave the server.
 
-## Web (claim page, fundraiser pages, app links)
+## Deploy (Vercel + Neon)
+
+The web build and the API deploy together as one Vercel project (`vercel.json`):
+
+- **Web:** `npm run web:build` writes `public/.well-known/*` and exports the app to `dist/`, served with a single-page fallback.
+- **API:** `api/router.mjs` is one Node.js Vercel Function serving `/api/*` (gift email + fundraisers) through `server/app.mjs`.
+- **Database:** Neon Postgres from the Vercel Marketplace (`DATABASE_URL`). SQL migrations live in `db/migrations/` and apply on the first request of a cold instance, inside one transaction under `pg_advisory_xact_lock`, recorded in `schema_migrations`.
 
 ```bash
-npm run web:export     # writes public/.well-known/* from .env, then exports dist/
+npx vercel@latest link
+npx vercel@latest integration add neon --name nutdrop-db --no-env-pull
+npx vercel@latest env add RESEND_API_KEY production       # plus RESEND_FROM_EMAIL and the EXPO_PUBLIC_* values
+npx vercel@latest deploy --prod
+NUTDROP_LIVE_API=https://nutdrop.vercel.app npx vitest run tests/integration/live-api.test.ts   # end-to-end check
 ```
 
-Host `dist/` at `EXPO_PUBLIC_SITE_URL` with unknown paths rewritten to `index.html`, and serve `/.well-known/` as-is. With the team ID and fingerprint set, a phone camera scanning a NutDrop QR opens the installed app straight on the gift or fundraiser; otherwise the web page offers **Open in NutDrop**.
+On Neon's free plan the first request after the database has been idle can take several seconds (cold start).
+
+## Web (claim page, fundraiser pages, app links)
+
+The live web build is at `EXPO_PUBLIC_SITE_URL` (see Deploy). Any static host works too: run `npm run web:export` and serve `dist/` with unknown paths rewritten to `index.html` and `/.well-known/` served as-is. With the team ID and fingerprint set, a phone camera scanning a NutDrop QR opens the installed app straight on the gift or fundraiser; otherwise the web page offers **Open in NutDrop**.
 
 The web claim page is preview + hand-off in this version: it shows the gift and opens it in the app (or lets a Cashu-savvy recipient copy the token). Browser-native claiming is on the roadmap.
 
@@ -167,11 +173,11 @@ Send a gift straight to someone's inbox. Choose **Email** as the delivery, type 
 **Set it up**
 
 1. Create a free account at [resend.com](https://resend.com) and an API key.
-2. In `.env`, set `RESEND_API_KEY=re_…`, then restart `npm run server`. It should log `email enabled`.
+2. Set `RESEND_API_KEY=re_…` where the API runs: in the Vercel project's environment variables (then redeploy), or in `.env` for `npm run server`. `GET /api/health` reports `"email": true` when it's configured.
 3. Until you verify a sending domain in Resend, keep `RESEND_FROM_EMAIL=NutDrop <onboarding@resend.dev>`. In that mode **Resend only delivers to the email address that owns the Resend account**, so send your test gift to yourself. After verifying a domain, set `RESEND_FROM_EMAIL=NutDrop <gifts@yourdomain>` to email anyone.
-4. For the **Open your gift** button to work on the recipient's phone, the web build must be hosted at `EXPO_PUBLIC_SITE_URL` (see [Web](#web-claim-page-fundraiser-pages-app-links)). Before that, copy the link from the email and use **Paste a link** in the app.
+4. The **Open your gift** button opens the hosted claim page at `EXPO_PUBLIC_SITE_URL` ([nutdrop.vercel.app](https://nutdrop.vercel.app)), which hands the gift to the app. You can also copy the link and use **Paste a link** in the app.
 
-**Privacy and abuse protection:** callers can't change the subject, sender or HTML, so the endpoint can't be used to send arbitrary mail. Requests are limited to 10 per hour per IP and 3 per hour per recipient. The server never logs the link, the message or the address, and the Resend key never ships in the app. An emailed open gift passes through the server and the recipient's mail provider, just like a link pasted into a chat, so **lock the gift** if that matters.
+**Privacy and abuse protection:** callers can't change the subject, sender or HTML, so the endpoint can't be used to send arbitrary mail. Requests are limited to 10 per hour per IP and 3 per hour per recipient (counted in Postgres, so the limits hold across serverless instances). The server never logs the link, the message or the address, and the Resend key never ships in the app. An emailed open gift passes through the server and the recipient's mail provider, just like a link pasted into a chat, so **lock the gift** if that matters.
 
 ## Tests
 
@@ -181,7 +187,7 @@ npm run test:integration    # live test mint: two-wallet gifts, restore, P2PK do
 npm run typecheck && npm run lint
 ```
 
-For a manual end-to-end pass on a device, follow [Try every feature](#5-try-every-feature-about-10-minutes). Every flow there was verified on **iOS and Android** dev builds during development.
+For a manual end-to-end pass on a device, follow [Try every feature](#4-try-every-feature-about-10-minutes). Every flow there was verified on **iOS and Android** dev builds during development.
 
 ## Security considerations
 

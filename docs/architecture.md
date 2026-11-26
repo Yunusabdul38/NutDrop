@@ -19,14 +19,15 @@
  src/core/security (seed + secrets in SecureStore,              │
                     log redaction)                     Cashu mint (testnut.cashu.space)
 
-                         server/ (optional, plain node:http, port 8787)
-                          api-server.mjs ── gift-email.mjs (Resend) ── fundraisers.mjs (JSON file store)
+        Vercel (nutdrop.vercel.app): static web build + api/router.mjs (one Node.js Function)
+                          server/app.mjs ── gift-email.mjs (Resend) ── fundraisers.mjs ── db.mjs
+                                                                                     Neon Postgres (PGlite locally)
 ```
 
 ## Principles
 
 - **The wallet lives on the device.** All Cashu cryptography runs on the phone through Coco. No server ever sees a seed or an unlocked gift token.
-- **The server is optional and non-custodial.** It sends emails (it relays a link the sender already holds) and keeps fundraiser mailboxes, and every donation in one is P2PK-locked to the organiser. Gifts, claims and locked gifts work without it.
+- **The server is small and non-custodial.** It sends emails (it relays a link the sender already holds) and keeps fundraiser mailboxes, and every donation in one is P2PK-locked to the organiser. Gifts, claims and locked gifts work without it.
 - **Gift layer ≠ wallet layer.** `core/gifts` knows about cards, links, locks and history; `core/cashu` knows about proofs and operations. Gift rows reference Coco operations by id (`tokenReference`); the token itself stays in Coco's storage.
 - **UI never touches Coco.** Screens call services. Services return plain integer sats and typed `NutDropError`s with friendly messages.
 - **Crash-safe lifecycle.** Coco's persisted operations are the source of truth. NutDrop writes its gift row *before* executing a send and reconciles on start.
@@ -68,7 +69,7 @@
 | `POST /api/fundraisers/:id/donations` | accept a donation only if it is P2PK-locked to that fundraiser's key on the configured mint |
 | `GET /api/fundraisers/:id/inbox`, `POST …/inbox/ack` | owner only (`X-Owner-Secret`): fetch locked donations, then acknowledge (tokens are deleted on ack) |
 
-Single instance, in-memory rate limits, JSON file in `server/data/` (git-ignored). Framework-free so the handlers can move to serverless functions.
+Framework-free handlers behind one router (`server/app.mjs`), served by `api/router.mjs` on Vercel and by `npm run server` locally. Data and rate limits live in Postgres: Neon in production (`DATABASE_URL`), PGlite on disk locally. Migrations in `db/migrations/` apply once per cold instance inside one transaction under `pg_advisory_xact_lock`, recorded in `schema_migrations`.
 
 ## Links and the live site
 

@@ -7,7 +7,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * QR code or tapped link opens the installed app straight on the gift or
  * fundraiser. (The matching .well-known files come from `npm run web:export`.)
  */
-const siteUrl = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.app';
+const siteUrl = process.env.EXPO_PUBLIC_SITE_URL ?? 'https://nutdrop.vercel.app';
 const host = new URL(siteUrl).host;
 const appleTeamId = process.env.APPLE_TEAM_ID?.trim();
 

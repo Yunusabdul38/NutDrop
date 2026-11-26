@@ -7,7 +7,7 @@ Thanks for helping make ecash feel like a gift.
 ```bash
 npm install
 cp .env.example .env
-npm run server        # optional: email + fundraisers API on :8787
+npm run server        # optional: run the API locally on :8787 (PGlite; set EXPO_PUBLIC_API_URL=http://localhost:8787)
 npx expo run:ios      # or run:android. Needs a development build (native modules)
 ```
 
@@ -22,7 +22,7 @@ npm test
 npm run test:integration   # live test mint, needs network
 ```
 
-For anything touching Cashu flows, also walk through the affected flows on a device (the [feature checklist](README.md#5-try-every-feature-about-10-minutes)), with `npm run server` running for email and fundraisers.
+For anything touching Cashu flows, also walk through the affected flows on a device (the [feature checklist](README.md#4-try-every-feature-about-10-minutes)), with `npm run server` running for email and fundraisers.
 
 ## Ground rules
 
@@ -35,3 +35,4 @@ For anything touching Cashu flows, also walk through the affected flows on a dev
 - Gift links must stay compact (they become QR codes): `tests/integration/link-size.test.ts` fails if they grow.
 - The server must never receive an unlocked gift token it could spend, except an emailed link the sender chose to send.
 - Every link and QR code is built from `EXPO_PUBLIC_SITE_URL` (`src/config.ts`). Never hard-code a host.
+- Schema changes go in a new `db/migrations/NNNN_*.sql`; never edit an applied migration. Dry-run anything that touches existing rows against the live database inside `BEGIN … ROLLBACK` first.

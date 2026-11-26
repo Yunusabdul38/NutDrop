@@ -4,12 +4,11 @@
 // public key, so only the organizer's wallet can redeem them. The server can
 // hold them without being custodial: a leaked token is useless to anyone else.
 //
-// Storage is a JSON file (one instance). Owner actions are authorised with a
-// secret the organizer's app generates; the server keeps only its SHA-256.
+// Storage: Postgres (Neon in production, PGlite locally; see db.mjs). Owner
+// actions are authorised with a secret the organizer's app generates; the
+// server keeps only its SHA-256.
 import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { getTokenMetadata } from '@cashu/cashu-ts';
 
 const THEMES = ['birthday', 'thank_you', 'celebration', 'happy', 'blessing', 'support', 'surprise'];
@@ -30,60 +29,55 @@ const normMint = (u) =>
     .replace(/\/+$/, '')
     .toLowerCase();
 
-export function createStore(file) {
-  let data = { fundraisers: {} };
-  try {
-    data = JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    // first run
-  }
-  const save = () => {
-    mkdirSync(dirname(file), { recursive: true });
-    const tmp = `${file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(data));
-    renameSync(tmp, file); // atomic replace
-  };
-  return { data, save };
-}
+const RECENT = 12;
 
-function publicView(f) {
-  const donations = f.donations;
+async function publicView(db, f) {
+  const { rows: totals } = await db.query(
+    'SELECT coalesce(sum(amount), 0)::bigint AS raised, count(*)::int AS donors FROM donations WHERE fundraiser_id = $1',
+    [f.id],
+  );
+  const { rows: recent } = await db.query(
+    'SELECT name, message, amount, at FROM donations WHERE fundraiser_id = $1 ORDER BY at DESC, id DESC LIMIT $2',
+    [f.id, RECENT],
+  );
   return {
     id: f.id,
     title: f.title,
     story: f.story,
     organizer: f.organizer,
     theme: f.theme,
-    goal: f.goal,
+    goal: f.goal === null ? null : Number(f.goal),
     pubkey: f.pubkey,
-    createdAt: f.createdAt,
-    raised: donations.reduce((sum, d) => sum + d.amount, 0),
-    donors: donations.length,
-    recent: donations
-      .slice(-12)
-      .reverse()
-      .map((d) => ({ name: d.name || null, message: d.message || null, amount: d.amount, at: d.at })),
+    createdAt: Number(f.created_at),
+    raised: Number(totals[0].raised),
+    donors: totals[0].donors,
+    recent: recent.map((d) => ({
+      name: d.name || null,
+      message: d.message || null,
+      amount: Number(d.amount),
+      at: Number(d.at),
+    })),
   };
 }
 
 function ownerOk(f, secret) {
-  return typeof secret === 'string' && secret.length >= 32 && sameHash(f.ownerHash, sha256(secret));
+  return typeof secret === 'string' && secret.length >= 32 && sameHash(f.owner_hash, sha256(secret));
 }
 
 /**
  * @param {{ method: string, path: string, body: any, headers: Record<string,string|undefined>, ip: string }} req
- * @param {{ store: ReturnType<typeof createStore>, env: Record<string,string|undefined>, allow: (key: string, max: number) => boolean }} ctx
- * @returns {{ status: number, json: object } | null}  null = not a fundraiser route
+ * @param {{ db: import('./db.mjs').Db, env: Record<string,string|undefined>, allow: (key: string, max: number) => Promise<boolean> | boolean }} ctx
+ * @returns {Promise<{ status: number, json: object } | null>}  null = not a fundraiser route
  */
-export function handleFundraisers(req, ctx) {
-  const { store, env, allow } = ctx;
+export async function handleFundraisers(req, ctx) {
+  const { db, env, allow } = ctx;
   const parts = req.path.split('/').filter(Boolean); // api, fundraisers, :id, ...
   if (parts[0] !== 'api' || parts[1] !== 'fundraisers') return null;
   const mint = normMint(env.EXPO_PUBLIC_DEFAULT_MINT_URL ?? 'https://testnut.cashu.space');
 
   // POST /api/fundraisers  (create)
   if (parts.length === 2 && req.method === 'POST') {
-    if (!allow(`create:${req.ip}`, 10))
+    if (!(await allow(`create:${req.ip}`, 10)))
       return { status: 429, json: { error: 'Too many fundraisers created. Try later.' } };
     const b = req.body ?? {};
     const title = clean(b.title, 60);
@@ -94,33 +88,36 @@ export function handleFundraisers(req, ctx) {
     if (!/^[0-9a-f]{64}$/.test(ownerHash)) return { status: 400, json: { error: 'Invalid owner proof.' } };
     const goal = Number.isSafeInteger(b.goal) && b.goal > 0 && b.goal <= 100_000_000 ? b.goal : null;
     const id = randomBytes(9).toString('base64url');
-    store.data.fundraisers[id] = {
-      id,
-      title,
-      story: clean(b.story, 600),
-      organizer: clean(b.organizer, 40),
-      theme: THEMES.includes(b.theme) ? b.theme : 'support',
-      goal,
-      pubkey,
-      ownerHash,
-      createdAt: Date.now(),
-      donations: [],
-    };
-    store.save();
+    await db.query(
+      `INSERT INTO fundraisers (id, title, story, organizer, theme, goal, pubkey, owner_hash, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        title,
+        clean(b.story, 600),
+        clean(b.organizer, 40),
+        THEMES.includes(b.theme) ? b.theme : 'support',
+        goal,
+        pubkey,
+        ownerHash,
+        Date.now(),
+      ],
+    );
     return { status: 201, json: { id } };
   }
 
   const id = parts[2];
   if (!id || !ID_RE.test(id)) return { status: 404, json: { error: 'Fundraiser not found.' } };
-  const f = store.data.fundraisers[id];
+  const { rows } = await db.query('SELECT * FROM fundraisers WHERE id = $1', [id]);
+  const f = rows[0];
   if (!f) return { status: 404, json: { error: 'Fundraiser not found.' } };
 
   // GET /api/fundraisers/:id  (public page)
-  if (parts.length === 3 && req.method === 'GET') return { status: 200, json: publicView(f) };
+  if (parts.length === 3 && req.method === 'GET') return { status: 200, json: await publicView(db, f) };
 
   // POST /api/fundraisers/:id/donations  (donate)
   if (parts.length === 4 && parts[3] === 'donations' && req.method === 'POST') {
-    if (!allow(`donate:${req.ip}`, 30))
+    if (!(await allow(`donate:${req.ip}`, 30)))
       return { status: 429, json: { error: 'Too many donations right now. Try again shortly.' } };
     const b = req.body ?? {};
     const token = typeof b.token === 'string' ? b.token.trim() : '';
@@ -147,22 +144,26 @@ export function handleFundraisers(req, ctx) {
     if (!meta.incompleteProofs.length || !lockedToUs) {
       return { status: 400, json: { error: 'This donation isn’t locked to the fundraiser.' } };
     }
-    const tokenHash = sha256(token);
-    if (f.donations.some((d) => d.tokenHash === tokenHash)) return { status: 200, json: { ok: true, duplicate: true } };
     const tokenAmount = meta.amount.toNumber();
     // Displayed amount: the donor's stated gift amount, never more than the token holds.
     const stated = Number.isSafeInteger(b.amount) && b.amount > 0 ? b.amount : tokenAmount;
-    f.donations.push({
-      id: randomBytes(9).toString('base64url'),
-      token,
-      tokenHash,
-      amount: Math.min(stated, tokenAmount),
-      name: b.anonymous ? '' : clean(b.name, 40),
-      message: clean(b.message, 200),
-      at: Date.now(),
-      collected: false,
-    });
-    store.save();
+    const inserted = await db.query(
+      `INSERT INTO donations (id, fundraiser_id, token, token_hash, amount, name, message, at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (fundraiser_id, token_hash) DO NOTHING
+       RETURNING id`,
+      [
+        randomBytes(9).toString('base64url'),
+        f.id,
+        token,
+        sha256(token),
+        Math.min(stated, tokenAmount),
+        b.anonymous ? '' : clean(b.name, 40),
+        clean(b.message, 200),
+        Date.now(),
+      ],
+    );
+    if (!inserted.rows.length) return { status: 200, json: { ok: true, duplicate: true } };
     return { status: 201, json: { ok: true } };
   }
 
@@ -170,23 +171,25 @@ export function handleFundraisers(req, ctx) {
   const secret = req.headers['x-owner-secret'];
   if (parts.length === 4 && parts[3] === 'inbox' && req.method === 'GET') {
     if (!ownerOk(f, secret)) return { status: 403, json: { error: 'Not allowed.' } };
+    const { rows: waiting } = await db.query(
+      'SELECT id, token, amount FROM donations WHERE fundraiser_id = $1 AND NOT collected ORDER BY at',
+      [f.id],
+    );
     return {
       status: 200,
-      json: {
-        donations: f.donations.filter((d) => !d.collected).map((d) => ({ id: d.id, token: d.token, amount: d.amount })),
-      },
+      json: { donations: waiting.map((d) => ({ id: d.id, token: d.token, amount: Number(d.amount) })) },
     };
   }
   if (parts.length === 5 && parts[3] === 'inbox' && parts[4] === 'ack' && req.method === 'POST') {
     if (!ownerOk(f, secret)) return { status: 403, json: { error: 'Not allowed.' } };
-    const ids = new Set(Array.isArray(req.body?.ids) ? req.body.ids : []);
-    for (const d of f.donations) {
-      if (ids.has(d.id)) {
-        d.collected = true;
-        d.token = null; // redeemed: no reason to keep it
-      }
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => typeof x === 'string').slice(0, 500) : [];
+    if (ids.length) {
+      // Redeemed: mark collected and drop the token (no reason to keep it).
+      await db.query(
+        'UPDATE donations SET collected = true, token = NULL WHERE fundraiser_id = $1 AND id = ANY($2::text[])',
+        [f.id, ids],
+      );
     }
-    store.save();
     return { status: 200, json: { ok: true } };
   }
 

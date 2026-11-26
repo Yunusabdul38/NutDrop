@@ -3,7 +3,7 @@ import { handleGiftEmail, renderEmail, validate } from '../server/gift-email.mjs
 
 const BASE = 'https://nutdrop.app';
 const URL_OK = `${BASE}/gift/abc123XYZ#eyJ2IjoxLCJ0IjoiY2FzaHVCbzJGdGVDSm9kSFJ3Y3pvdkwzUmxjM1J1ZFhRdVkyRnphSFV1YzNCaFkyVmhkV056WVhRIn0`;
-const env = { RESEND_API_KEY: 're_test', EXPO_PUBLIC_GIFT_BASE_URL: BASE, RESEND_FROM_EMAIL: 'NutDrop <gifts@example.com>' };
+const env = { RESEND_API_KEY: 're_test', EXPO_PUBLIC_SITE_URL: BASE, RESEND_FROM_EMAIL: 'NutDrop <gifts@example.com>' };
 const okFetch = () => vi.fn(async () => new Response(JSON.stringify({ id: 'email_1' }), { status: 200 }));
 
 describe('gift email validation', () => {
@@ -58,7 +58,7 @@ describe('gift email handler', () => {
   });
 
   it('reports a clear error when the key is missing', async () => {
-    const res = await handleGiftEmail({}, { ip: '1', env: { EXPO_PUBLIC_GIFT_BASE_URL: BASE } });
+    const res = await handleGiftEmail({}, { ip: '1', env: { EXPO_PUBLIC_SITE_URL: BASE } });
     expect(res.status).toBe(503);
   });
 

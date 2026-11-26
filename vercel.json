@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run web:build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/router.mjs": {
+      "maxDuration": 30,
+      "includeFiles": "db/migrations/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/router?path=:path*" },
+    { "source": "/((?!api/|\\.well-known/).*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/.well-known/(.*)",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+    }
+  ]
+}

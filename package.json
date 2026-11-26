@@ -29,6 +29,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "lucide-react-native": "^1.80.0",
+    "pg": "8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -44,6 +45,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.16",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
@@ -60,10 +62,14 @@
     "test:integration": "vitest run tests/integration",
     "lint": "expo lint",
     "server": "node --env-file=.env server/api-server.mjs",
-    "web:export": "node --env-file=.env scripts/well-known.mjs && expo export --platform web"
+    "web:export": "node --env-file=.env scripts/well-known.mjs && expo export --platform web",
+    "web:build": "node scripts/well-known.mjs && expo export --platform web"
   },
   "private": true,
   "optionalDependencies": {
     "@rolldown/binding-darwin-arm64": "1.2.19"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
