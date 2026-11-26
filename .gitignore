@@ -49,3 +49,6 @@ server/data/
 # Vercel
 .vercel
 .env*
+
+# Local APK builds
+apk/
