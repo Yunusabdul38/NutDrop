@@ -52,3 +52,6 @@ server/data/
 
 # Local APK builds
 apk/
+
+# Generated at build time by scripts/well-known.mjs
+public/.well-known/

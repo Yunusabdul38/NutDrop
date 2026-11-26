@@ -77,8 +77,8 @@ Gift tokens are derived from the wallet's seed (NUT-13). Restoring from the reco
 
 ## Links, QR codes and the scanner
 
-- Every link and QR code points at one origin, `EXPO_PUBLIC_SITE_URL`, which must be a domain you control. The default `nutdrop.app` is only a placeholder: set your own domain before sharing real links.
-- Verified app links (`assetlinks.json`, `apple-app-site-association`) are generated from your own team ID and signing fingerprint, so only your app build opens those links directly.
+- Every link and QR code points at one origin, `EXPO_PUBLIC_SITE_URL` (`https://nutdrop.vercel.app` for the hosted app), which must be a domain you control. A fork should set its own before sharing real links.
+- Verified app links (`assetlinks.json`, `apple-app-site-association`) are generated from your own team ID and signing fingerprint, so only your app build opens those links directly. The hosted site lists the EAS signing key, never React Native's public debug key: an app signed with a public key could otherwise intercept gift links.
 - The in-app scanner only acts on links for that origin or the `nutdrop://` scheme; any other QR code is ignored. A scanned gift link reaches the claim screen in memory, never through route params, storage or logs.
 
 ## Web

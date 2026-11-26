@@ -8,7 +8,9 @@ It also does two things a plain transfer can't: **giveaways locked behind a ridd
 
 Built for **[Nut November 2026](https://nutnovember.org)** · Tracks: *The Nuttiest Idea*, *Golden Nut*, *Best Design Nut*.
 
-**Android app:** [nutdrop.vercel.app/android](https://nutdrop.vercel.app/android) (install the APK, test sats only) · **Live:** [nutdrop.vercel.app](https://nutdrop.vercel.app) (claim and fundraiser pages + API) · Demo video and thumbnail: [`video/`](video/) (`npm run render`, `npm run thumbnail`).
+**Try it:** [Android app](https://nutdrop.vercel.app/android) (APK, test sats only) · [Live site and API](https://nutdrop.vercel.app) · [Watch the 48-second demo](https://nutdrop.vercel.app/demo/nutdrop-demo.mp4) · [Code](https://github.com/Yunusabdul38/NutDrop)
+
+[![NutDrop demo video](public/demo/nutdrop-thumbnail.png)](https://nutdrop.vercel.app/demo/nutdrop-demo.mp4)
 
 ## The problem
 
@@ -45,10 +47,10 @@ https://<site>/gift/<id>#4.<card+lock>.<cipher>        envelope → card → (an
 - **Wallet on the device.** All Cashu operations run on the phone through [Coco](https://github.com/cashubtc/coco) 2.0.0 with its official Expo SQLite adapter. The seed lives in the Keychain/Keystore.
 - **The token stays in the `#fragment`.** Browsers never send the fragment to a server, so gift tokens don't reach server logs, proxies or analytics.
 - **Locked gifts carry no token at all**, only ciphertext: AES-256-GCM with a key derived from the answer by scrypt. The answer is checked on the recipient's phone and never stored or sent anywhere.
-- **Compact links, scannable QR codes.** Tokens are encoded without DLEQ proofs and never double-encoded: a real gift link is ~730 characters (locked ~900), about half the naive size.
+- **Compact links, scannable QR codes.** Tokens are encoded without DLEQ proofs and never double-encoded: a typical 21-sat gift link is ~730 characters (locked ~900), about half the naive size.
 - **Honest status.** "Claimed" only when the mint says so; "Status unavailable" when it can't be checked.
 
-A small **API** (`server/`, deployed as a Vercel Function at [nutdrop.vercel.app](https://nutdrop.vercel.app)) sends gift emails and hosts fundraiser mailboxes. It never sees an unlocked gift token: emailed links are passed through, and fundraiser donations are locked to the organiser.
+A small **API** (`server/`, deployed as a Vercel Function at [nutdrop.vercel.app](https://nutdrop.vercel.app)) sends gift emails and hosts fundraiser mailboxes. It never stores a spendable gift token: an emailed link is handed straight to the email provider (never logged or saved), and fundraiser donations are locked to the organiser.
 
 ## Tech stack
 
@@ -65,20 +67,28 @@ A small **API** (`server/`, deployed as a Vercel Function at [nutdrop.vercel.app
 
 ## Run it (reviewer guide)
 
-**Fastest way to try it:** on an Android phone, open [nutdrop.vercel.app/android](https://nutdrop.vercel.app/android) and install the APK (allow installs from your browser when asked). The steps below are for running it from source.
+### Install on Android (fastest)
+
+1. On an Android phone, open **[nutdrop.vercel.app/android](https://nutdrop.vercel.app/android)** and tap **Install**.
+2. Allow installs from your browser when asked. If Google Play Protect warns about an unknown app, tap **More details → Install anyway** (normal for apps outside the Play Store).
+3. Open NutDrop → **Create my wallet** → **Add** test sats → **Send a gift**. Then follow [Try every feature](#4-try-every-feature-about-10-minutes).
+
+If an older NutDrop build is installed, uninstall it first: Android won't update an app signed with a different key. There is no iPhone build yet; on iOS, run it from source below.
+
+### Run from source
 
 NutDrop is a native app with a real Cashu wallet (SQLite, SecureStore, camera), so it runs as a **development build**. **Expo Go will not work.** Everything below uses the free public **test mint**, whose Lightning invoices pay themselves: no real money is involved.
 
 ### 1. Prerequisites
 
 - macOS with a current **Xcode** and an iOS Simulator, and/or **Android Studio** with an Android emulator
-- **Node 22+** and npm
+- **Node 24** (LTS) and npm
 - About 10 minutes for the first native build (later launches are fast)
 
 ### 2. Install and configure
 
 ```bash
-git clone <this repo> nutdrop && cd nutdrop
+git clone https://github.com/Yunusabdul38/NutDrop.git nutdrop && cd nutdrop
 npm install
 cp .env.example .env
 ```
@@ -118,20 +128,20 @@ This compiles the app, installs it and starts Metro. To relaunch later without r
 | Email or fundraiser says it can't reach NutDrop | Check `EXPO_PUBLIC_API_URL` in `.env` (default `https://nutdrop.vercel.app`) and your network. If you point it at a local `npm run server`, Android also needs `adb reverse tcp:8787 tcp:8787`. |
 | First launch sits on the logo for a while | The wallet is connecting to the test mint for the first time; it's faster afterwards. Check your network. |
 | "There was a problem loading the project" | Another Metro server owns port 8081. Run `npx expo start --port 8085`, then open NutDrop and pick that server (or stop the other one). |
-| A shared `https://…` link opens a browser 404 | The links point at `EXPO_PUBLIC_SITE_URL`, which only works once the web build is hosted there. In the app, use **Paste a link** instead. |
+| A gift link opens the web page instead of the app | Tap **Open in NutDrop** on the page, or copy the link and use **Paste a link** in the app. Links open the app directly only for the official APK (Android App Links); builds from source are signed with a different key. |
 
 ## Configure (`.env`)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `EXPO_PUBLIC_SITE_URL` | `https://nutdrop.app` | **The live site.** Every gift link, fundraiser link and QR code points here, and Android/iOS link handling is generated from it. Must be a domain you control. Changing it needs a new app build. |
+| `EXPO_PUBLIC_SITE_URL` | `https://nutdrop.vercel.app` | **The live site.** Every gift link, fundraiser link and QR code points here, and Android/iOS link handling is generated from it. Must be a domain you control. Changing it needs a new app build. |
 | `EXPO_PUBLIC_DEFAULT_MINT_URL` | `https://testnut.cashu.space` | Trusted mint for gifts. Testnut = fake Lightning, **test sats only**. |
 | `EXPO_PUBLIC_API_URL` | `https://nutdrop.vercel.app` | Where the app reaches the API. For server development: `http://localhost:8787` with `npm run server` (Android emulator: `adb reverse tcp:8787 tcp:8787`). |
 | `DATABASE_URL` | — | Server only. Postgres for fundraisers and rate limits. Set by the Neon integration on Vercel; locally, leave it unset to use PGlite in `server/data/pglite`. |
 | `RESEND_API_KEY` | — | Server only. Enables gift emails. |
-| `RESEND_FROM_EMAIL` | `NutDrop <onboarding@resend.dev>` | Server only. Until you verify a domain in Resend, mail only reaches the Resend account owner. |
+| `RESEND_FROM_EMAIL` | `NutDrop <onboarding@resend.dev>` | Server only. The sender address; it must be on a domain verified in Resend to reach anyone (see [Email delivery](#email-delivery)). |
 | `APPLE_TEAM_ID` | — | Optional. Adds iOS universal links and writes `apple-app-site-association`. |
-| `ANDROID_SHA256_CERT_FINGERPRINTS` | — | Optional, comma-separated. Writes `assetlinks.json` for verified Android App Links. |
+| `ANDROID_SHA256_CERT_FINGERPRINTS` | — | Optional, comma-separated. Writes `assetlinks.json` for verified Android App Links (the hosted site uses the EAS signing key's fingerprint). |
 
 `EXPO_PUBLIC_*` values are bundled into the app and are not secret. The others never leave the server.
 
@@ -146,16 +156,18 @@ The web build and the API deploy together as one Vercel project (`vercel.json`):
 ```bash
 npx vercel@latest link
 npx vercel@latest integration add neon --name nutdrop-db --no-env-pull
-npx vercel@latest env add RESEND_API_KEY production       # plus RESEND_FROM_EMAIL and the EXPO_PUBLIC_* values
+npx vercel@latest env add RESEND_API_KEY production       # plus RESEND_FROM_EMAIL, the EXPO_PUBLIC_* values and ANDROID_SHA256_CERT_FINGERPRINTS
 npx vercel@latest deploy --prod
 NUTDROP_LIVE_API=https://nutdrop.vercel.app npx vitest run tests/integration/live-api.test.ts   # end-to-end check
 ```
 
 On Neon's free plan the first request after the database has been idle can take several seconds (cold start).
 
+**Android APK:** `eas.json` has a `preview` profile that builds an installable APK on Expo's servers: `npx eas-cli@latest build -p android --profile preview`. `/android` on the site redirects to the latest build (`redirects` in `vercel.json`).
+
 ## Web (claim page, fundraiser pages, app links)
 
-The live web build is at `EXPO_PUBLIC_SITE_URL` (see Deploy). Any static host works too: run `npm run web:export` and serve `dist/` with unknown paths rewritten to `index.html` and `/.well-known/` served as-is. With the team ID and fingerprint set, a phone camera scanning a NutDrop QR opens the installed app straight on the gift or fundraiser; otherwise the web page offers **Open in NutDrop**.
+The live web build is at `EXPO_PUBLIC_SITE_URL` (see Deploy). For the web pages alone, any static host works: run `npm run web:export` and serve `dist/` with unknown paths rewritten to `index.html` and `/.well-known/` served as-is (email and fundraisers still need the API). On Android, the official APK opens NutDrop links and scanned QR codes directly (App Links); iOS universal links also need `APPLE_TEAM_ID` and an iOS build. Otherwise the web page offers **Open in NutDrop** and a download button for the Android app.
 
 The web claim page is preview + hand-off in this version: it shows the gift and opens it in the app (or lets a Cashu-savvy recipient copy the token). Browser-native claiming is on the roadmap.
 
@@ -186,10 +198,11 @@ Send a gift straight to someone's inbox. Choose **Email** as the delivery, type 
 ```bash
 npm test                    # unit tests (58)
 npm run test:integration    # live test mint: two-wallet gifts, restore, P2PK donations, link size
+NUTDROP_LIVE_API=https://nutdrop.vercel.app npx vitest run tests/integration/live-api.test.ts   # deployed API, end to end
 npm run typecheck && npm run lint
 ```
 
-For a manual end-to-end pass on a device, follow [Try every feature](#4-try-every-feature-about-10-minutes). Every flow there was verified on **iOS and Android** dev builds during development.
+For a manual end-to-end pass on a device, follow [Try every feature](#4-try-every-feature-about-10-minutes). Every flow there was verified on **iOS and Android** during development, and the release APK was checked against the live API.
 
 ## Security considerations
 
@@ -210,9 +223,10 @@ Built in November:
 - **The app**: an editorial design system (no emoji), every screen, SVG card art for seven occasions, the envelope reveal, confetti, a Fundraisers tab, an in-app QR scanner, Pass it on, and web claim and fundraiser pages (`src/app`, `src/components`).
 - **Claim robustness**: resuming an interrupted receive with `ops.receive.refresh` instead of re-claiming, which would wrongly report "already claimed".
 - **Verification**: unit tests; live integration tests (two-wallet send/claim/double-claim/take-back/cancel/restore, P2PK donations with a thief rejected, link-size budget); every app flow (top up, send, claim, locked gift, giveaway, fundraiser donate and collect, take back) verified end to end on iOS and Android dev builds.
+- **Deployment**: web pages and API on Vercel with Neon Postgres (SQL migrations, shared rate limits), Android APK via EAS, verified Android App Links (`api/`, `server/`, `db/`, `vercel.json`, `eas.json`).
 - **Launch video**: a Remotion motion piece built from real app screens, with a synthesised soundtrack and voiceover (`video/`).
 
-Existing work we build on (not ours): [Coco](https://github.com/cashubtc/coco), [cashu-ts](https://github.com/cashubtc/cashu-ts), Expo and React Native, the `@noble`/`@scure` libraries, zustand, zod, react-native-qrcode-svg, Resend, Remotion, the DM Serif Display and Outfit typefaces, and the public test mint `testnut.cashu.space`.
+Existing work we build on (not ours): [Coco](https://github.com/cashubtc/coco), [cashu-ts](https://github.com/cashubtc/cashu-ts), Expo, EAS and React Native, the `@noble`/`@scure` libraries, zustand, zod, react-native-qrcode-svg, Vercel, Neon, `pg`, PGlite, Resend, Remotion, the DM Serif Display and Outfit typefaces, and the public test mint `testnut.cashu.space`.
 
 Development used AI assistance; the author reviewed and is responsible for the code.
 
